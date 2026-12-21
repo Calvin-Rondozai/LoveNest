@@ -7,6 +7,7 @@
 <p align="center"><em>Gifts for every moment, delivered with love.</em></p>
 
 LoveNest is a gift-shopping mobile app for Zimbabwe, built with Expo and React Native. Customers browse gifts by occasion, add a personal touch, and have them delivered in Mutare, paying by EcoCash.
+Built by Calvin Rondozai.
 
 > **Status:** production-ready code. The app and admin dashboard run on the real API in [`server/`](server/README.md). To go live, create the service accounts and follow **Going live** in the server README.
 
