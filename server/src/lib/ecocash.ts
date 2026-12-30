@@ -1,4 +1,7 @@
-/** EcoCash send-money USSD: *153*1*1*MERCHANT*AMOUNT# */
+/**
+ * EcoCash send-money USSD. Whole-dollar totals are included without decimals,
+ * while totals with cents open with the merchant number only.
+ */
 
 export function merchantLocal(raw: string | undefined): string | null {
   const digits = (raw ?? '').replace(/\D/g, '');
@@ -8,5 +11,6 @@ export function merchantLocal(raw: string | undefined): string | null {
 }
 
 export function ussdCode(merchant: string, amountCents: number) {
-  return `*153*1*1*${merchant}*${(amountCents / 100).toFixed(2)}#`;
+  const amount = amountCents % 100 === 0 ? `*${amountCents / 100}` : '';
+  return `*153*1*1*${merchant}${amount}#`;
 }

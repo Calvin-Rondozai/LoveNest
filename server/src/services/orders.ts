@@ -153,12 +153,12 @@ export async function createOrder(customer: Customer, input: CheckoutInput, idem
 // ---------- payments ----------
 
 /** Customer uploads one EcoCash confirmation screenshot. Replaces any previous proof. */
-export async function submitPaymentProof(orderId: string, userId: string, bytes: Uint8Array, type: string) {
+export async function submitPaymentProof(orderId: string, userId: string, bytes: Uint8Array) {
   const { order: o } = await loadOrder({ id: orderId, userId });
   if (o.status === 'cancelled') throw conflict('order_cancelled', 'This order was cancelled.');
   if (o.paymentStatus === 'paid') throw conflict('already_paid', 'This order is already paid.');
 
-  const stored = await storeProductImage(bytes, type, 'lovenest/payments');
+  const stored = await storeProductImage(bytes, 'lovenest/payments');
   await db
     .update(order)
     .set({
@@ -199,6 +199,9 @@ export async function approvePayment(orderId: string, adminId: string) {
 /** Admin moves an order one step forward or cancels it. */
 export async function changeStatus(orderId: string, to: OrderStatus, note: string, adminId: string) {
   const { order: o } = await loadOrder({ id: orderId });
+  if (to === 'cancelled' && !(o.status === 'placed' && o.paymentStatus === 'pending_verification')) {
+    throw conflict('cannot_cancel', 'This order can only be cancelled while the EcoCash screenshot is awaiting admin approval.');
+  }
   if (to !== 'cancelled' && o.paymentStatus !== 'paid') {
     throw conflict('unpaid', 'Confirm the EcoCash payment before progressing this order.');
   }
@@ -217,11 +220,11 @@ export async function changeStatus(orderId: string, to: OrderStatus, note: strin
   return (await loadOrder({ id: o.id })).dto;
 }
 
-/** Customers may cancel their own order until it is confirmed and while it is unpaid. */
+/** Customers may cancel their own order while the EcoCash screenshot awaits admin approval. */
 export async function customerCancel(orderId: string, userId: string) {
   const { order: o } = await loadOrder({ id: orderId, userId });
   if (o.status !== 'placed') throw conflict('cannot_cancel', 'This order is already being handled. Contact us to change it.');
-  if (o.paymentStatus === 'paid') throw conflict('cannot_cancel', 'This order is paid. Contact us to cancel and get a refund.');
+  if (o.paymentStatus !== 'pending_verification') throw conflict('cannot_cancel', 'This order can only be cancelled while the EcoCash screenshot is awaiting admin approval.');
   await db.transaction(async (tx) => {
     const res = await tx.update(order).set({ status: 'cancelled' }).where(and(eq(order.id, o.id), eq(order.status, 'placed')));
     if (res.rowsAffected !== 1) throw conflict('stale', 'This order was just updated. Refresh and try again.');

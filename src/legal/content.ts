@@ -7,8 +7,8 @@
 // IMPORTANT: Have these reviewed by a lawyer before launch. Bump LEGAL_VERSION
 // whenever the text changes materially so users can be asked to accept the new version.
 
-export const LEGAL_VERSION = '2026-10-29';
-export const EFFECTIVE_DATE = '29 October 2026';
+export const LEGAL_VERSION = '2026-12-30';
+export const EFFECTIVE_DATE = '30 December 2026';
 
 export const LEGAL_INFO = {
   appName: 'LoveNest Gifts',
@@ -192,7 +192,7 @@ const terms: LegalDocument = {
     {
       heading: '5. Payment',
       paragraphs: [
-        'You pay by EcoCash at checkout. The app shows our EcoCash number, the amount and your order reference, then opens EcoCash send-money (USSD) so you can enter your PIN in EcoCash. You then upload a screenshot of the confirmation from your photo library. LoveNest never asks for your EcoCash PIN. A LoveNest administrator checks the screenshot against EcoCash before the order is confirmed. Mobile money payments are also subject to EcoCash terms.',
+        'You pay by EcoCash at checkout. The app shows our EcoCash number, the amount and your order reference, then opens your phone\'s dialer with the EcoCash send-money USSD code. You complete the payment and enter your PIN in EcoCash. You then upload a screenshot of the confirmation from your photo library. LoveNest never asks for your EcoCash PIN. A LoveNest administrator checks the screenshot against EcoCash before the order is confirmed. Mobile money payments are also subject to EcoCash terms.',
         'Delivery fees depend on your order subtotal: US$5 when the subtotal is under US$50, and US$10 when the subtotal is US$50 or more. The fee is shown before you pay.',
       ],
     },
@@ -201,7 +201,7 @@ const terms: LegalDocument = {
       bullets: [
         'We deliver to the areas shown in the app. Delivery dates and times are estimates and may be affected by circumstances outside our control.',
         'You can follow each order in the app under My Orders. We update its progress (confirmed, being prepared, out for delivery, delivered) as it happens and may add a short note, such as who is delivering it. Progress updates are for information and are not a guaranteed delivery time.',
-        'If we cancel your order, you will see this in the app. If you already paid, we will refund you as described in our Returns & Refunds Policy.',
+        'If you cancel an order in the app while the EcoCash screenshot is awaiting approval, you will see the cancellation in the app. If we cancel an order after the EcoCash payment was received, we will refund you as described in our Returns & Refunds Policy.',
         'You are responsible for giving a correct address and a reachable recipient phone number.',
         'If a delivery fails because the details were wrong or the recipient was unavailable, a redelivery fee may apply. Perishable items cannot be held indefinitely.',
       ],
@@ -209,7 +209,7 @@ const terms: LegalDocument = {
     {
       heading: '7. Cancellations, returns and refunds',
       paragraphs: [
-        'You may cancel in the app before you upload an EcoCash screenshot. After you upload a screenshot, Cancel Order is no longer shown in the app; contact us on WhatsApp if you need to stop the order. Cancellations, returns and refunds are handled under our Returns & Refunds Policy, which forms part of these Terms.',
+        'Orders can be cancelled in the app only while the order is placed and the EcoCash screenshot is awaiting approval. Once the admin approves the EcoCash payment, the order can no longer be cancelled in the app. If you need to stop an order, contact us on WhatsApp as soon as possible. If we cancel after we have received your EcoCash, we will refund you as described in our Returns & Refunds Policy, which forms part of these Terms.',
       ],
     },
     {
@@ -270,9 +270,8 @@ const refunds: LegalDocument = {
     {
       heading: '1. Cancelling an order',
       bullets: [
-        'Before you upload an EcoCash screenshot, you can cancel in the app at no charge. If you already sent EcoCash but have not uploaded a screenshot, contact us on WhatsApp so we can match the transfer and refund you.',
-        'After you upload a screenshot, you cannot cancel in the app. Contact us on WhatsApp. If we have not started preparing the order, we will cancel it. If we have already received the EcoCash, we will refund you as described in section 4.',
-        'Once an order has been prepared or dispatched it may not be possible to cancel, especially for flowers, cakes and personalised items. LoveNest staff may still cancel an order from the shop dashboard when that is necessary, for example if payment cannot be verified.',
+        'Orders can be cancelled in the app only while the order is placed and the EcoCash screenshot is awaiting approval. Once the order is no longer in the awaiting approval state, contact us on WhatsApp as soon as possible if you need to stop it. If we cancel after we have received your EcoCash, we will refund you as described in section 4.',
+        'Once the admin has approved the EcoCash payment, the order can no longer be cancelled, especially for flowers, cakes and personalised items. If payment cannot be verified, the order stays in the awaiting approval state and can still be cancelled.',
       ],
     },
     {
@@ -293,7 +292,7 @@ const refunds: LegalDocument = {
         'Approved refunds are paid back to the EcoCash number that sent the payment, where possible.',
         'We aim to process refunds within 7 to 14 business days of approval.',
         'Delivery fees are refunded when the order was cancelled before dispatch or the problem was our fault.',
-        'If you cancel in the app before uploading a screenshot, and you did not send EcoCash, nothing is charged.',
+        'If an order is cancelled before dispatch and you did not send EcoCash, nothing is charged.',
       ],
     },
     {

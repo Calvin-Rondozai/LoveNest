@@ -4,19 +4,28 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="robots" content="noindex, nofollow">
-  <meta name="theme-color" content="#F2F2F7" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+  <meta name="theme-color" content="#FFFFFF">
   <title>LoveNest Admin</title>
   <link rel="icon" href="img/favicon.png">
-  <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css">
-  <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css">
-  <link rel="stylesheet" href="css/admin.css?v=20261020c">
-  <script src="js/theme.js?v=20261020c"></script>
+  <link rel="stylesheet" href="vendor/bootstrap/bootstrap.min.css?v=20261230a">
+  <link rel="stylesheet" href="vendor/bootstrap-icons/bootstrap-icons.min.css?v=20261230a">
+  <link rel="stylesheet" href="css/admin.css?v=20261230a">
+  <script src="js/theme.js?v=20261230a"></script>
 </head>
 <body>
 
   <!-- ============ Sign in ============ -->
   <main id="login-view" class="login-view" hidden>
+    <div class="login-theme dropdown">
+      <button type="button" class="icon-button" data-bs-toggle="dropdown" aria-expanded="false" data-theme-toggle aria-label="Appearance">
+        <i class="bi bi-circle-half theme-toggle-icon" aria-hidden="true"></i>
+      </button>
+      <ul class="dropdown-menu dropdown-menu-end theme-menu" role="menu" aria-label="Appearance">
+        <li><button type="button" class="dropdown-item theme-option" role="menuitemradio" aria-checked="false" data-theme-mode="light"><i class="bi bi-sun" aria-hidden="true"></i><span>Light</span><i class="bi bi-check2 theme-check" aria-hidden="true"></i></button></li>
+        <li><button type="button" class="dropdown-item theme-option" role="menuitemradio" aria-checked="false" data-theme-mode="dark"><i class="bi bi-moon-stars" aria-hidden="true"></i><span>Dark</span><i class="bi bi-check2 theme-check" aria-hidden="true"></i></button></li>
+        <li><button type="button" class="dropdown-item theme-option" role="menuitemradio" aria-checked="true" data-theme-mode="system"><i class="bi bi-circle-half" aria-hidden="true"></i><span>System</span><i class="bi bi-check2 theme-check" aria-hidden="true"></i></button></li>
+      </ul>
+    </div>
     <div class="login-card">
       <img src="img/logo.png" alt="" class="login-logo" width="64" height="64">
       <h1 class="login-title">LoveNest Admin</h1>
@@ -97,6 +106,17 @@
         </button>
         <span class="toolbar-title" id="toolbar-title" aria-hidden="true"></span>
         <div class="toolbar-actions">
+          <div class="dropdown">
+            <button type="button" class="icon-button" data-bs-toggle="dropdown" aria-expanded="false" data-theme-toggle aria-label="Appearance">
+              <i class="bi bi-circle-half theme-toggle-icon" aria-hidden="true"></i>
+            </button>
+            <ul class="dropdown-menu dropdown-menu-end theme-menu" role="menu" aria-label="Appearance">
+              <li><button type="button" class="dropdown-item theme-option" role="menuitemradio" aria-checked="false" data-theme-mode="light"><i class="bi bi-sun" aria-hidden="true"></i><span>Light</span><i class="bi bi-check2 theme-check" aria-hidden="true"></i></button></li>
+              <li><button type="button" class="dropdown-item theme-option" role="menuitemradio" aria-checked="false" data-theme-mode="dark"><i class="bi bi-moon-stars" aria-hidden="true"></i><span>Dark</span><i class="bi bi-check2 theme-check" aria-hidden="true"></i></button></li>
+              <li><button type="button" class="dropdown-item theme-option" role="menuitemradio" aria-checked="true" data-theme-mode="system"><i class="bi bi-circle-half" aria-hidden="true"></i><span>System</span><i class="bi bi-check2 theme-check" aria-hidden="true"></i></button></li>
+            </ul>
+          </div>
+          
           <div class="dropdown d-lg-none">
             <button type="button" class="icon-button" data-bs-toggle="dropdown" aria-expanded="false" aria-label="Account">
               <i class="bi bi-person-circle" aria-hidden="true"></i>
@@ -275,11 +295,12 @@
               <small>JPG, PNG or WebP, up to 5 MB</small>
             </div>
           </div>
-          <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp" hidden>
+          <input type="file" id="image-input" accept="image/jpeg,image/png,image/webp,.jpg,.jpeg,.png,.webp" hidden>
           <div class="d-flex gap-3 mt-2" id="image-actions" hidden>
             <button type="button" class="btn btn-plain px-0" id="image-change"><i class="bi bi-arrow-repeat" aria-hidden="true"></i> Replace</button>
             <button type="button" class="btn btn-plain btn-destructive px-0" id="image-remove"><i class="bi bi-trash" aria-hidden="true"></i> Remove</button>
           </div>
+          <p class="image-status" id="image-status" role="status" hidden><i class="bi bi-check-circle" id="image-status-icon" aria-hidden="true"></i><span id="image-status-text"></span></p>
           <p class="field-error" data-error-for="image" hidden></p>
 
           <p class="group-label">Details</p>
@@ -449,9 +470,9 @@
     </div>
   </div>
 
-  <script src="vendor/bootstrap/bootstrap.bundle.min.js"></script>
-  <script src="js/orderStatus.js?v=20261020c"></script>
-  <script src="js/api.js?v=20261020c"></script>
-  <script src="js/app.js?v=20261020c"></script>
+  <script src="vendor/bootstrap/bootstrap.bundle.min.js?v=20261230a"></script>
+  <script src="js/orderStatus.js?v=20261230a"></script>
+  <script src="js/api.js?v=20261230a"></script>
+  <script src="js/app.js?v=20261230a"></script>
 </body>
 </html>

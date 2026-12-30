@@ -9,12 +9,14 @@ import { PasswordChecklist } from '../../components/PasswordChecklist';
 import { useAuth, AuthError } from '../../store/auth';
 import { useToast } from '../../store/toast';
 import { passwordError, confirmError, compactErrors, LIMITS } from '../../utils/validation';
-import { font, spacing, danger } from '../../theme';
+import { useTheme } from '../../context/ThemeContext';
+import { font, spacing } from '../../theme';
 import { RootStackParamList } from '../../navigation/types';
 
 export const ResetPasswordScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { email, answer } = useRoute<RouteProp<RootStackParamList, 'ResetPassword'>>().params;
+  const { colors } = useTheme();
   const resetPassword = useAuth((s) => s.resetPassword);
   const showToast = useToast((s) => s.show);
 
@@ -77,12 +79,12 @@ export const ResetPasswordScreen = () => {
         maxLength={LIMITS.passwordMax}
         error={errors.confirm}
       />
-      {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
+      {errors.form ? <Text style={[styles.formError, { color: colors.danger }]}>{errors.form}</Text> : null}
       <Button label={loading ? 'Saving…' : 'Reset Password'} onPress={submit} disabled={loading} />
     </AuthLayout>
   );
 };
 
 const styles = StyleSheet.create({
-  formError: { color: danger, fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
+  formError: { fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
 });

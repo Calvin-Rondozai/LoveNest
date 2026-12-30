@@ -24,7 +24,6 @@ import { useAuth } from '../store/auth';
 import { useOnboarding } from '../store/onboarding';
 import { ToastHost } from '../components/ToastHost';
 import { useTheme } from '../context/ThemeContext';
-import { primary } from '../theme';
 import { RootStackParamList } from './types';
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -39,7 +38,15 @@ export const RootNavigator = () => {
   const base = mode === 'dark' ? DarkTheme : DefaultTheme;
   const navTheme = {
     ...base,
-    colors: { ...base.colors, background: colors.bg, card: colors.surface, text: colors.text, border: colors.border, primary },
+    colors: {
+      ...base.colors,
+      background: colors.bg,
+      card: colors.surface,
+      text: colors.text,
+      border: colors.border,
+      primary: colors.primary,
+      notification: colors.primary,
+    },
   };
 
   return (

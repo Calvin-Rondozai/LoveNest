@@ -11,7 +11,7 @@ import { useTheme } from '../context/ThemeContext';
 import { nameError, compactErrors, LIMITS } from '../utils/validation';
 import { phoneError, isPhoneValid, toE164 } from '../utils/phone';
 import { formatLocal } from '../utils/mobileMoney';
-import { font, spacing, danger } from '../theme';
+import { font, spacing } from '../theme';
 import { RootStackParamList } from '../navigation/types';
 
 export const EditProfileScreen = () => {
@@ -70,7 +70,7 @@ export const EditProfileScreen = () => {
         maxLength={20}
         error={errors.phone}
       />
-      {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
+      {errors.form ? <Text style={[styles.formError, { color: colors.danger }]}>{errors.form}</Text> : null}
       <Button label={saving ? 'Saving…' : 'Save Changes'} onPress={save} disabled={saving} />
     </AuthLayout>
   );
@@ -78,5 +78,5 @@ export const EditProfileScreen = () => {
 
 const styles = StyleSheet.create({
   hint: { fontSize: font.size.xs, fontFamily: font.sans, marginBottom: spacing.md, lineHeight: 16 },
-  formError: { color: danger, fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
+  formError: { fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
 });

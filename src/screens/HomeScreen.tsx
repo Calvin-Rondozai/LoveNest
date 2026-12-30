@@ -1,134 +1,221 @@
 import { useState } from 'react';
-import { View, Text, Image, ScrollView, Pressable, StyleSheet } from 'react-native';
+import {
+  View,
+  Text,
+  Image,
+  ScrollView,
+  Pressable,
+  StyleSheet,
+  FlatList,
+  ActivityIndicator,
+  Keyboard,
+  useWindowDimensions,
+} from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Icon } from '../components/Icon';
-import { Button } from '../components/Button';
 import { SearchBar } from '../components/SearchBar';
-import { CategoryTile } from '../components/CategoryTile';
+import { ProductCard } from '../components/ProductCard';
+import { PromotionalCarousel } from '../components/PromotionalCarousel';
 import { useCatalog } from '../store/catalog';
 import { useUnreadCount } from '../store/notifications';
-import { useToast } from '../store/toast';
-import { openWhatsApp, WHATSAPP_DISPLAY } from '../utils/whatsapp';
 import { useTheme } from '../context/ThemeContext';
-import { font, spacing, radii, primary, onPrimary, whatsappGreen } from '../theme';
+import { font, spacing, radii } from '../theme';
 import { RootStackParamList } from '../navigation/types';
+import { categories, Category, Product } from '../data/catalog';
 
-const badges = [
-  { icon: 'car-outline', label: 'Fast & Reliable\nDelivery' },
-  { icon: 'shield-checkmark-outline', label: 'Secure\nPayments' },
-  { icon: 'heart-outline', label: 'Quality\nProducts' },
-  { icon: 'headset-outline', label: 'Friendly\nSupport' },
-];
+const CONTENT_MAX_WIDTH = 680;
 
 export const HomeScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
+  const { width: windowWidth } = useWindowDimensions();
   const [query, setQuery] = useState('');
   const unread = useUnreadCount();
-  const categories = useCatalog((s) => s.categories);
-  const showToast = useToast((s) => s.show);
+  const products = useCatalog((s) => s.products);
+  const synced = useCatalog((s) => s.synced);
 
-  const contactOnWhatsApp = async () => {
-    if (!(await openWhatsApp())) showToast(`Couldn't open WhatsApp. Message us on ${WHATSAPP_DISPLAY}`, 4000);
-  };
+  const contentWidth = Math.min(windowWidth, CONTENT_MAX_WIDTH);
+  const productCardWidth = Math.min(172, Math.max(156, (contentWidth - spacing.md * 4) / 2));
 
   const openMarket = (params: { categoryId?: string; query?: string } = {}) =>
-    navigation.navigate('Tabs', { screen: 'Categories', params: { categoryId: 'all', query: '', ...params, ts: Date.now() } });
+    navigation.navigate('Tabs', {
+      screen: 'Categories',
+      params: { categoryId: 'all', query: '', ...params, ts: Date.now() },
+    });
 
   const search = () => {
-    if (!query.trim()) return;
-    openMarket({ query: query.trim() });
+    const trimmed = query.trim();
+    if (!trimmed) return;
+    openMarket({ query: trimmed });
     setQuery('');
+    Keyboard.dismiss();
   };
+
+  // The API returns products newest first, so the first six are the latest gifts.
+  const latestProducts = products.slice(0, 6);
+
+  const renderCategory = ({ item }: { item: Category }) => (
+    <Pressable
+      onPress={() => openMarket({ categoryId: item.id })}
+      accessibilityRole="button"
+      accessibilityLabel={`Shop ${item.name}`}
+      style={({ pressed }) => [
+        styles.categoryCard,
+        { backgroundColor: colors.surface, borderColor: colors.border },
+        pressed && styles.cellPressed,
+      ]}
+      hitSlop={4}
+    >
+      <View style={styles.categoryIcon}>
+        <Icon name={item.icon} iconSet={item.iconSet} size={22} color={colors.primary} />
+      </View>
+      <Text style={[styles.categoryName, { color: colors.text }]} numberOfLines={2}>
+        {item.name}
+      </Text>
+      <Icon name="chevron-forward" color={colors.textTertiary} size={14} />
+    </Pressable>
+  );
+
+  const renderProduct = ({ item }: { item: Product }) => (
+    <ProductCard
+      product={item}
+      large
+      width={productCardWidth}
+      onPress={() => navigation.navigate('ProductDetail', { productId: item.id })}
+    />
+  );
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]} edges={['top']}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={styles.scrollContent}>
-        <View style={styles.header}>
-          <View style={styles.brandRow}>
-            <Image source={require('../../assets/logo.png')} style={styles.brandMark} resizeMode="contain" />
-            <View>
-              <Text style={[styles.brandName, { color: colors.text }]}>
-                Love<Text style={{ color: primary }}>Nest</Text>
-              </Text>
-              <Text style={[styles.brandScript, { color: colors.text }]}>Gifts</Text>
+      <ScrollView
+        showsVerticalScrollIndicator={false}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        contentContainerStyle={styles.scrollContent}
+      >
+        <View style={styles.content}>
+          <View style={styles.header}>
+            <View style={styles.brandGroup}>
+              <Image
+                source={require('../../assets/logo.png')}
+                style={styles.brandMark}
+                resizeMode="contain"
+                accessibilityLabel="LoveNest"
+              />
+              <View>
+                <Text style={[styles.brandName, { color: colors.text }]} numberOfLines={1}>
+                  Love<Text style={{ color: colors.primaryText }}>Nest</Text>
+                </Text>
+                <Text style={[styles.brandTag, { color: colors.primaryText }]} numberOfLines={1}>
+                  Gifts for every moment
+                </Text>
+              </View>
             </View>
+            <Pressable
+              onPress={() => navigation.navigate('Notifications')}
+              hitSlop={6}
+              accessibilityRole="button"
+              accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
+              style={({ pressed }) => [
+                styles.headerButton,
+                { backgroundColor: colors.surface, borderColor: colors.border },
+                pressed && styles.iconPressed,
+              ]}
+            >
+              <Icon name="notifications-outline" color={colors.text} size={21} />
+              {unread > 0 ? (
+                <View style={[styles.bellBadge, { borderColor: colors.bg, backgroundColor: colors.primary }]}>
+                  <Text style={[styles.bellBadgeText, { color: colors.onPrimary }]}>
+                    {unread > 9 ? '9+' : unread}
+                  </Text>
+                </View>
+              ) : null}
+            </Pressable>
           </View>
-          <Pressable
-            onPress={() => navigation.navigate('Notifications')}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel={unread ? `Notifications, ${unread} unread` : 'Notifications'}
-            style={[styles.bell, { backgroundColor: colors.surface, borderColor: colors.border }]}
-          >
-            <Icon name="notifications-outline" color={colors.text} />
-            {unread > 0 && (
-              <View style={[styles.bellBadge, { borderColor: colors.bg }]}>
-                <Text style={styles.bellBadgeText}>{unread > 9 ? '9+' : unread}</Text>
+
+          <View style={styles.searchWrap}>
+            <SearchBar
+              value={query}
+              onChangeText={setQuery}
+              onSubmit={search}
+              placeholder="Search gifts, occasions..."
+              pill
+              showIcon={false}
+            />
+          </View>
+
+          <PromotionalCarousel />
+
+          <View style={styles.section}>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>Shop by Occasion</Text>
+              <Pressable
+                onPress={() => openMarket()}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="See all occasions"
+                style={({ pressed }) => [styles.seeAllButton, pressed && styles.pressedText]}
+              >
+                <Text style={[styles.seeAll, { color: colors.primaryText }]}>See All</Text>
+                <Icon name="chevron-forward" color={colors.primaryText} size={14} />
+              </Pressable>
+            </View>
+            <FlatList
+              data={categories}
+              renderItem={renderCategory}
+              keyExtractor={(item) => item.id}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.categoryListContent}
+              ItemSeparatorComponent={() => <View style={styles.categorySeparator} />}
+            />
+          </View>
+
+          <View style={[styles.section, styles.lastSection]}>
+            <View style={styles.sectionHeader}>
+              <Text style={[styles.sectionTitle, { color: colors.text }]}>Latest Gifts</Text>
+              <Pressable
+                onPress={() => openMarket()}
+                hitSlop={12}
+                accessibilityRole="button"
+                accessibilityLabel="See all gifts"
+                style={({ pressed }) => [styles.seeAllButton, pressed && styles.pressedText]}
+              >
+                <Text style={[styles.seeAll, { color: colors.primaryText }]}>See All</Text>
+                <Icon name="chevron-forward" color={colors.primaryText} size={14} />
+              </Pressable>
+            </View>
+            {synced && latestProducts.length > 0 ? (
+              <FlatList
+                data={latestProducts}
+                renderItem={renderProduct}
+                keyExtractor={(item) => item.id}
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={styles.productListContent}
+                ItemSeparatorComponent={() => <View style={styles.productSeparator} />}
+              />
+            ) : (
+              <View
+                style={[
+                  styles.stateCard,
+                  { backgroundColor: colors.surface, borderColor: colors.border },
+                ]}
+              >
+                {synced ? (
+                  <Icon name="gift-outline" size={24} color={colors.textTertiary} />
+                ) : (
+                  <ActivityIndicator color={colors.primary} />
+                )}
+                <Text style={[styles.stateText, { color: colors.textMuted }]}>
+                  {synced ? 'New gifts are on the way.' : 'Loading gifts...'}
+                </Text>
               </View>
             )}
-          </Pressable>
-        </View>
-        <Text style={[styles.tagline, { color: colors.textMuted }]}>Gifts for Every Moment</Text>
-
-        <View style={styles.searchWrap}>
-          <SearchBar value={query} onChangeText={setQuery} onSubmit={search} />
-        </View>
-
-        <View style={styles.hero}>
-          <Image source={require('../../assets/hero-gift.png')} resizeMode="cover" style={styles.heroImage} />
-          <View style={styles.heroOverlay}>
-            <Text style={[styles.heroTitle, styles.heroTextShadow]}>Make Every</Text>
-            <Text style={[styles.heroScript, styles.heroTextShadow]}>Moment Special</Text>
-            <Text style={[styles.heroSubtitle, styles.heroTextShadow]}>Thoughtful gifts for your loved ones, delivered with love.</Text>
-            <Button label="Shop Now" onPress={() => openMarket()} style={styles.heroButton} />
           </View>
         </View>
-
-        <View style={styles.categoryRow}>
-          {categories.map((c) => (
-            <CategoryTile
-              key={c.id}
-              category={c}
-              style={styles.categoryItem}
-              onPress={() => openMarket({ categoryId: c.id })}
-            />
-          ))}
-        </View>
-
-        <View style={styles.badgeGrid}>
-          {badges.map((b) => (
-            <View key={b.label} style={styles.badge}>
-              <View style={[styles.badgeIcon, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-                <Icon name={b.icon} color={primary} size={18} />
-              </View>
-              <Text style={[styles.badgeLabel, { color: colors.textMuted }]}>{b.label}</Text>
-            </View>
-          ))}
-        </View>
-
-        <Pressable
-          onPress={contactOnWhatsApp}
-          accessibilityRole="button"
-          accessibilityLabel="Chat with LoveNest on WhatsApp"
-          style={({ pressed }) => [styles.whatsapp, pressed && styles.whatsappPressed]}
-        >
-          <View style={styles.whatsappLeft}>
-            <View style={styles.whatsappIcon}>
-              <Icon name="logo-whatsapp" color={onPrimary} size={20} />
-            </View>
-            <View style={styles.whatsappTextCol}>
-              <Text style={styles.whatsappLabel} numberOfLines={1}>Order Now / Enquiries</Text>
-              <Text style={styles.whatsappNumber} numberOfLines={1}>{WHATSAPP_DISPLAY}</Text>
-            </View>
-          </View>
-          <View style={styles.whatsappCta}>
-            <Text style={styles.whatsappCtaText}>Chat</Text>
-            <Icon name="chevron-forward" color={primary} size={14} />
-          </View>
-        </Pressable>
       </ScrollView>
     </SafeAreaView>
   );
@@ -136,107 +223,104 @@ export const HomeScreen = () => {
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  scrollContent: { paddingBottom: spacing.xl },
+  scrollContent: { paddingBottom: spacing.xl + 88 },
+  content: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
+    paddingTop: spacing.xs,
+    paddingBottom: spacing.sm,
   },
-  brandRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  brandMark: { width: 44, height: 44, borderRadius: radii.md },
-  brandName: { fontSize: font.size.lg, fontFamily: font.sansBold },
-  brandScript: { fontFamily: font.script, fontSize: font.size.md, marginTop: -4 },
-  tagline: { textAlign: 'center', fontFamily: font.sans, fontSize: font.size.sm, marginTop: spacing.xs, marginBottom: spacing.lg },
-  searchWrap: { marginBottom: spacing.xl },
-  hero: {
-    marginHorizontal: spacing.md,
-    borderRadius: radii.lg,
-    overflow: 'hidden',
-    minHeight: 260,
-    marginBottom: spacing.xl,
-  },
-  heroImage: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, width: '100%', height: '100%' },
-  heroOverlay: { backgroundColor: 'rgba(6,3,4,0.62)', padding: spacing.lg, paddingTop: spacing.xl, paddingBottom: spacing.xl },
-  heroTextShadow: { textShadowColor: 'rgba(0,0,0,0.6)', textShadowOffset: { width: 0, height: 2 }, textShadowRadius: 6 },
-  heroTitle: { color: onPrimary, fontSize: font.size.xl, fontFamily: font.sansBold },
-  heroScript: { fontFamily: font.script, color: primary, fontSize: font.size.xxl, marginBottom: spacing.sm },
-  heroSubtitle: { color: 'rgba(255,255,255,0.92)', fontSize: font.size.sm, fontFamily: font.sans, marginBottom: spacing.md, maxWidth: 220 },
-  heroButton: { alignSelf: 'flex-start', paddingHorizontal: spacing.lg },
-  categoryRow: {
-    flexDirection: 'row',
-    paddingHorizontal: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  categoryItem: { flex: 1, width: undefined },
-  badgeGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    justifyContent: 'space-between',
-    paddingHorizontal: spacing.md,
-    rowGap: spacing.md,
-    marginBottom: spacing.xl,
-  },
-  badge: { width: '23%', alignItems: 'center', gap: spacing.xs },
-  badgeIcon: {
-    width: 36,
-    height: 36,
+  brandGroup: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
+  brandMark: { width: 40, height: 40, borderRadius: 11 },
+  brandName: { fontSize: 20, lineHeight: 24, fontFamily: font.sansBold, letterSpacing: -0.4 },
+  brandTag: { fontSize: 11, lineHeight: 15, fontFamily: font.script, marginTop: -3 },
+  headerButton: {
+    width: 44,
+    height: 44,
     borderRadius: radii.pill,
-    borderWidth: 1.5,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  badgeLabel: { fontFamily: font.sans, fontSize: 10, textAlign: 'center' },
-  whatsapp: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    backgroundColor: primary,
-    marginHorizontal: spacing.md,
-    borderRadius: radii.md,
-    padding: spacing.md,
-  },
-  whatsappLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 1 },
-  whatsappTextCol: { flexShrink: 1 },
-  whatsappIcon: {
-    width: 36,
-    height: 36,
-    borderRadius: radii.pill,
-    backgroundColor: 'rgba(255,255,255,0.2)',
-    borderWidth: 2,
-    borderColor: whatsappGreen,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  whatsappLabel: { color: onPrimary, fontSize: font.size.xs, fontFamily: font.sans },
-  whatsappNumber: { color: onPrimary, fontSize: font.size.md, fontFamily: font.sansBold },
-  whatsappPressed: { opacity: 0.85, transform: [{ scale: 0.98 }] },
-  whatsappCta: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 2,
-    backgroundColor: onPrimary,
-    borderRadius: radii.pill,
-    paddingVertical: 6,
-    paddingLeft: spacing.md,
-    paddingRight: spacing.sm,
-    marginLeft: spacing.sm,
-  },
-  whatsappCtaText: { color: primary, fontSize: font.size.sm, fontFamily: font.sansBold },
-  bell: { width: 42, height: 42, borderRadius: radii.pill, borderWidth: 1, alignItems: 'center', justifyContent: 'center' },
+  iconPressed: { opacity: 0.7, transform: [{ scale: 0.96 }] },
   bellBadge: {
     position: 'absolute',
-    top: -4,
-    right: -4,
+    top: -3,
+    right: -3,
     minWidth: 18,
     height: 18,
     paddingHorizontal: 4,
     borderRadius: 9,
     borderWidth: 2,
-    backgroundColor: primary,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  bellBadgeText: { color: onPrimary, fontSize: 10, fontFamily: font.sansBold, lineHeight: 12 },
+  bellBadgeText: { fontSize: 10, fontFamily: font.sansBold, lineHeight: 12 },
+  searchWrap: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+  section: { marginBottom: spacing.lg + spacing.xs },
+  lastSection: { marginBottom: 0 },
+  sectionHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: spacing.md,
+    marginBottom: spacing.sm + spacing.xs,
+    minHeight: 28,
+  },
+  sectionTitle: {
+    fontSize: 21,
+    fontFamily: font.sansBold,
+    letterSpacing: -0.4,
+  },
+  seeAllButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 1,
+    paddingVertical: 4,
+    paddingLeft: 8,
+  },
+  seeAll: { fontSize: 13, fontFamily: font.sansSemi },
+  pressedText: { opacity: 0.65 },
+  categoryListContent: { paddingHorizontal: spacing.md, paddingRight: spacing.md + spacing.sm },
+  categorySeparator: { width: 10 },
+  categoryCard: {
+    width: 158,
+    minHeight: 60,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    paddingHorizontal: 10,
+    paddingVertical: 10,
+    alignItems: 'center',
+    flexDirection: 'row',
+    gap: 8,
+  },
+  cellPressed: { opacity: 0.82, transform: [{ scale: 0.985 }] },
+  categoryIcon: {
+    width: 26,
+    height: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  categoryName: {
+    flex: 1,
+    fontSize: 13,
+    lineHeight: 17,
+    fontFamily: font.sansMedium,
+  },
+  productListContent: { paddingHorizontal: spacing.md, paddingRight: spacing.md + spacing.sm },
+  productSeparator: { width: 12 },
+  stateCard: {
+    marginHorizontal: spacing.md,
+    minHeight: 116,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    padding: spacing.md,
+  },
+  stateText: { fontSize: font.size.sm, fontFamily: font.sans },
 });

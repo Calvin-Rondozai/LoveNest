@@ -1,38 +1,138 @@
-import { Pressable, Text, StyleSheet } from 'react-native';
+import { Pressable, Text, StyleSheet, View } from 'react-native';
 import { ProductImage } from './ProductImage';
 import { Product } from '../data/catalog';
 import { useTheme } from '../context/ThemeContext';
-import { font, radii, spacing, primary } from '../theme';
+import { stockInfo } from '../utils/stock';
+import { font, radii, spacing } from '../theme';
 
-export const ProductCard = ({ product, onPress }: { product: Product; onPress: () => void }) => {
+type Props = {
+  product: Product;
+  onPress: () => void;
+  /** Large variant for the Home screen horizontal list. */
+  large?: boolean;
+  /** Explicit card width. Grid cards keep a square image to match. */
+  width?: number;
+};
+
+export const ProductCard = ({ product, onPress, large = false, width }: Props) => {
   const { colors } = useTheme();
+  const cardWidth = width ?? (large ? 168 : '100%');
+  const imageHeight = width ?? (large ? 168 : 160);
+  const stock = stockInfo(product, colors);
+  const { label: stockLabel, soldOut } = stock;
+
   return (
-    <Pressable onPress={onPress} style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-      <ProductImage product={product} iconSize={32} style={styles.image} />
-      <Text style={[styles.name, { color: colors.text }]} numberOfLines={1}>
-        {product.name}
-      </Text>
-      <Text style={styles.price}>US${product.price.toFixed(2)}</Text>
-      {product.inStock === false ? <Text style={[styles.soldOut, { color: colors.textMuted }]}>Sold out</Text> : null}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={`${product.name}, US$${product.price.toFixed(2)}, ${stockLabel}`}
+      style={({ pressed }) => [
+        styles.card,
+        {
+          backgroundColor: colors.surface,
+          borderColor: colors.border,
+          width: cardWidth,
+          shadowColor: colors.shadow,
+        },
+        pressed && styles.pressed,
+      ]}
+      hitSlop={4}
+    >
+      <View style={[styles.imageWrapper, { height: imageHeight }]}>
+        <ProductImage
+          product={product}
+          iconSize={large ? 50 : 44}
+          resizeMode="contain"
+          style={styles.image}
+        />
+        {soldOut ? (
+          <View style={[styles.badge, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+            <Text style={[styles.badgeText, { color: colors.textMuted }]}>Sold out</Text>
+          </View>
+        ) : null}
+      </View>
+      <View style={styles.info}>
+        <Text style={[styles.name, { color: colors.text }]} numberOfLines={2}>
+          {product.name}
+        </Text>
+        <Text style={[styles.price, { color: colors.primaryText }]}>
+          <Text style={[styles.currency, { color: colors.primaryText }]}>US$</Text>
+          {product.price.toFixed(2)}
+        </Text>
+        <View style={[styles.stockPill, { backgroundColor: stock.background }]}>
+          <Text style={[styles.stock, { color: stock.color }]} numberOfLines={1}>
+            {stockLabel}
+          </Text>
+        </View>
+      </View>
     </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
   card: {
-    flex: 1,
     borderRadius: radii.md,
-    padding: spacing.sm,
     borderWidth: 1,
+    overflow: 'hidden',
+    shadowOffset: { width: 0, height: 2 },
+    shadowOpacity: 0.05,
+    shadowRadius: 8,
+    elevation: 1,
+  },
+  pressed: { opacity: 0.9, transform: [{ scale: 0.985 }] },
+  imageWrapper: {
+    position: 'relative',
+    width: '100%',
   },
   image: {
-    height: 90,
-    borderRadius: radii.sm,
-    alignItems: 'center',
-    justifyContent: 'center',
-    marginBottom: spacing.sm,
+    width: '100%',
+    height: '100%',
   },
-  name: { fontSize: font.size.sm, fontFamily: font.sansSemi },
-  price: { fontSize: font.size.sm, fontFamily: font.sansBold, color: primary, marginTop: 2 },
-  soldOut: { fontSize: font.size.xs, fontFamily: font.sansMedium, marginTop: 2 },
+  badge: {
+    position: 'absolute',
+    top: spacing.sm,
+    left: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: 3,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+  },
+  badgeText: {
+    fontSize: 11,
+    fontFamily: font.sansSemi,
+  },
+  info: {
+    paddingHorizontal: 12,
+    paddingTop: 10,
+    paddingBottom: 12,
+    gap: 4,
+  },
+  name: {
+    fontSize: font.size.sm,
+    lineHeight: 18,
+    minHeight: 36,
+    fontFamily: font.sansSemi,
+  },
+  price: {
+    fontSize: font.size.md,
+    lineHeight: 22,
+    fontFamily: font.sansBold,
+    letterSpacing: -0.2,
+  },
+  currency: {
+    fontSize: font.size.xs,
+    fontFamily: font.sansSemi,
+  },
+  stockPill: {
+    alignSelf: 'flex-start',
+    borderRadius: radii.pill,
+    paddingHorizontal: 7,
+    paddingVertical: 2,
+    marginTop: 1,
+  },
+  stock: {
+    fontSize: 11,
+    lineHeight: 15,
+    fontFamily: font.sansSemi,
+  },
 });

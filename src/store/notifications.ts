@@ -14,6 +14,8 @@ export type AppNotification = {
   read: boolean;
   /** Where tapping it should go. */
   target?: 'orders' | 'market';
+  /** Product to open when tapping a new-arrival notification. */
+  productId?: string;
 };
 
 type NotificationsState = {

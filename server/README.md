@@ -16,10 +16,11 @@ The backend for the LoveNest mobile app and admin dashboard: accounts, products,
 
 - **Accounts**: sign-up with phone and a security question (Terms acceptance required and recorded), immediate sign-in, password reset by answering the security question, change password, update profile, delete account, 30-day sessions.
 - **Admin users API**: list, create (with a temporary password the user must change), rename, change role, suspend or reactivate (signs them out), delete. You can never remove your own admin access or the last admin.
-- **Catalog**: public categories and visible products for the app; admins create, edit, hide and delete products and upload photos (type checked by file signature, max 5 MB, stored on Cloudinary).
+- **Catalog**: public categories and visible products for the app; admins create, edit, hide and delete products and upload photos (validated as real JPEG, PNG or WebP pictures, max 5 MB, stored on Cloudinary or in the database). A product can also be created or updated with its photo in a single multipart request; the image is validated before any database write.
+- **Serving**: text responses are compressed with gzip/deflate (images and fonts are left alone), versioned admin assets are served with immutable long-lived cache headers, and HTML and legal pages are always revalidated.
 - **Checkout**: prices, totals and stock come from the database only. Stock is reserved in the same transaction as the order, so the last item can't be sold twice. Every checkout carries an idempotency key, so a retry never creates a second order.
-- **Payments**: the app opens EcoCash send-money USSD (`*153*1*1*` plus the shop number and amount). The customer uploads a confirmation screenshot, stored with product photos. An admin checks EcoCash and approves the payment, which confirms the order. Delivery is Mutare only.
-- **Order progress**: admins move orders one step at a time (or cancel, which returns stock) with an optional note; customers see each step and note in the app.
+- **Payments**: the app opens EcoCash send-money USSD (`*153*1*1*` plus the shop number, with whole-dollar totals adding the amount and totals with cents opening with the shop number only). The customer uploads a confirmation screenshot, validated as a real image and stored with product photos. An admin checks EcoCash and approves the payment, which confirms the order. Delivery is Mutare only.
+- **Order progress**: admins move orders one step at a time (or cancel while the EcoCash screenshot awaits approval, which returns stock) with an optional note; customers see each step and note in the app.
 
 ## Run it locally
 
@@ -52,7 +53,7 @@ Restart `npx expo start` after changing `.env`.
 | Command | What it does |
 |---|---|
 | `npm run dev` | Start with auto-reload |
-| `npm test` | Tests against a throwaway database (auth, checkout, stock, EcoCash screenshot payment, admin rules, security) |
+| `npm test` | Tests against a throwaway database (auth, checkout, stock, EcoCash screenshot payment, image upload validation, admin rules, security) |
 | `npm run typecheck` | TypeScript check |
 | `npm run build` / `npm start` | Production build and start (migrations, and seeding if `SEED_ADMIN_*` is set, run on start) |
 | `npm run db:generate` | Create a migration after changing `src/db/app-schema.ts` |
@@ -81,7 +82,7 @@ Accounts do not send mail (no verification codes). Leave `RESEND_API_KEY` empty.
 
 ### 4. EcoCash (payments)
 
-Set `ECOCASH_MERCHANT_NUMBER` to the shop EcoCash number in local form (`07XXXXXXXX`). Customers send money with `*153*1*1*` plus that number and the order amount, then upload a screenshot. You approve it in the admin dashboard (**To verify**).
+Set `ECOCASH_MERCHANT_NUMBER` to the shop EcoCash number in local form (`07XXXXXXXX`). Customers send money with `*153*1*1*` plus that number; whole-dollar totals include the amount without decimals, while totals with cents open with the number only. They then upload a screenshot, which you approve in the admin dashboard (**To verify**).
 
 ### 5. Render (hosting)
 
@@ -114,5 +115,5 @@ Render's free plan sleeps after 15 minutes without traffic; the monitor prevents
 - Rate limits: Better Auth limits sign-in, sign-up, password changes and account deletion in the database; checkout and screenshot upload have their own limits.
 - Cross-site protection: the dashboard is served from the API's own origin with `SameSite=Lax` cookies, a strict Content Security Policy, and an origin check on every state-changing request.
 - Payment safety: an order is only marked paid after an admin checks EcoCash and approves the screenshot. LoveNest never collects EcoCash PINs.
-- Uploads: 5 MB limit, file signature checks, re-encoded by Cloudinary.
+- Uploads: 5 MB limit and full picture validation before storage: file signature, container and marker structure, PNG CRCs, decoded PNG pixel data, dimensions up to 25 megapixels, unknown critical chunk rejection, and rejection of trailing hidden payloads. PNG metadata chunks are stripped, stored bytes and content type come from the validator, and Cloudinary re-encodes when configured.
 - Node 20 reached end of life in April 2026 and no longer gets security fixes. Everything here runs on it, but plan to move to Node 22 LTS when you can (change `NODE_VERSION` in `render.yaml` and `engines` in `package.json`).

@@ -3,34 +3,43 @@ import { Icon } from './Icon';
 import { useTheme } from '../context/ThemeContext';
 import { Order } from '../store/orders';
 import { ORDER_STEPS, STATUS_INFO, customerStatus, fulfillmentStarted, progressIndex, OrderStatus } from '../data/orderStatus';
-import { font, radii, spacing, primary, success, danger } from '../theme';
+import { Palette, font, radii, spacing } from '../theme';
 
-export const statusColor = (order: { status: OrderStatus; paymentStatus: Order['paymentStatus'] }, muted: string) => {
-  if (order.status === 'delivered') return success;
-  if (order.status === 'cancelled') return muted;
-  if (order.status === 'placed' && order.paymentStatus === 'failed') return danger;
-  return primary;
+export const statusColor = (
+  order: { status: OrderStatus; paymentStatus: Order['paymentStatus'] },
+  colors: Palette,
+) => {
+  if (order.status === 'cancelled') return colors.orderStatus.cancelled;
+  if (order.status === 'placed') {
+    if (order.paymentStatus !== 'paid') return colors.paymentStatus[order.paymentStatus];
+  }
+  return colors.orderStatus[order.status];
 };
 
 const formatTime = (iso: string) =>
   new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
-/** Compact segmented bar for order lists. */
+/** Compact segmented bar for order lists. Each reached step keeps its own colour. */
 export const OrderProgressBar = ({ order }: { order: Pick<Order, 'status' | 'paymentStatus'> }) => {
   const { colors } = useTheme();
   const reached = progressIndex(order);
-  const tint = statusColor(order, colors.textMuted);
   const label = customerStatus(order).label;
   return (
     <View style={styles.bar} accessibilityRole="progressbar" accessibilityLabel={label}>
-      {ORDER_STEPS.map((step, i) => (
-        <View key={step} style={[styles.segment, { backgroundColor: order.status !== 'cancelled' && i <= reached ? tint : colors.border }]} />
-      ))}
+      {ORDER_STEPS.map((step, i) => {
+        const done = order.status !== 'cancelled' && i <= reached;
+        return (
+          <View
+            key={step}
+            style={[styles.segment, { backgroundColor: done ? colors.orderStatus[step] : colors.border }]}
+          />
+        );
+      })}
     </View>
   );
 };
 
-/** Vertical timeline for the order details screen. */
+/** Vertical timeline for the order details screen, colour coded per step. */
 export const OrderTimeline = ({ order }: { order: Order }) => {
   const { colors } = useTheme();
   const cancelled = order.status === 'cancelled';
@@ -48,20 +57,31 @@ export const OrderTimeline = ({ order }: { order: Order }) => {
         const done = i <= current;
         const isCurrent = i === current;
         const event = done ? [...order.history].reverse().find((h) => h.status === step) : undefined;
-        const tint = step === 'cancelled' ? colors.textMuted : step === 'delivered' && done ? success : primary;
+        const tint = colors.orderStatus[step];
         const last = i === steps.length - 1;
         return (
           <View key={step} style={styles.stepRow}>
             <View style={styles.rail}>
-              <View style={[styles.dot, { borderColor: done ? tint : colors.border, backgroundColor: done ? tint : 'transparent' }]}>
-                {done ? <Icon name={step === 'cancelled' ? 'close' : 'checkmark'} size={12} color="#FFFFFF" /> : null}
+              <View
+                style={[
+                  styles.dot,
+                  { borderColor: done ? tint : colors.border, backgroundColor: done ? tint : 'transparent' },
+                ]}
+              >
+                {done ? <Icon name={step === 'cancelled' ? 'close' : 'checkmark'} size={12} color={colors.onStatus} /> : null}
               </View>
               {!last ? <View style={[styles.line, { backgroundColor: i < current ? tint : colors.border }]} /> : null}
             </View>
             <View style={[styles.stepText, !last && styles.stepGap]}>
               <View style={styles.stepTitleRow}>
                 <Icon name={STATUS_INFO[step].icon} size={16} color={done ? tint : colors.textMuted} />
-                <Text style={[styles.stepTitle, { color: done ? colors.text : colors.textMuted }, isCurrent && styles.stepTitleCurrent]}>
+                <Text
+                  style={[
+                    styles.stepTitle,
+                    { color: done ? colors.text : colors.textMuted },
+                    isCurrent && styles.stepTitleCurrent,
+                  ]}
+                >
                   {STATUS_INFO[step].label}
                 </Text>
               </View>

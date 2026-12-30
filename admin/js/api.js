@@ -23,8 +23,10 @@
 
   async function request(path, options) {
     options = options || {};
+    // Product saves can include a photo upload, which may take longer than JSON calls.
+    var timeoutMs = options.form ? 45000 : TIMEOUT_MS;
     var controller = new AbortController();
-    var timer = setTimeout(function () { controller.abort(); }, TIMEOUT_MS);
+    var timer = setTimeout(function () { controller.abort(); }, timeoutMs);
     var init = { method: options.method || 'GET', credentials: 'include', headers: {}, signal: controller.signal };
     if (options.form) {
       init.body = options.form; // the browser sets the multipart boundary
@@ -73,6 +75,11 @@
       image: p.image && p.image.charAt(0) === '/' ? BASE + p.image : p.image,
       createdAt: p.createdAt,
     };
+  }
+
+  function fromOrder(o) {
+    if (o.paymentProof && o.paymentProof.charAt(0) === '/') o.paymentProof = BASE + o.paymentProof;
+    return o;
   }
 
   var api = {
@@ -163,28 +170,22 @@
     },
 
     /**
-     * Creates or updates a product. `imageBlob` uploads a new photo; `removeImage` clears it.
+     * Creates or updates a product and its photo in one multipart request.
+     * `imageBlob` uploads a new photo; `removeImage` clears the existing one.
      */
     saveProduct: async function (input) {
-      var body = {
-        name: input.name,
-        description: input.description || '',
-        priceCents: Math.round(Number(input.price) * 100),
-        categoryId: input.categoryId,
-        stock: input.stock,
-        visible: input.visible,
-      };
-      var saved = input.id
-        ? (await request('/api/admin/products/' + encodeURIComponent(input.id), { method: 'PATCH', body: body })).product
-        : (await request('/api/admin/products', { method: 'POST', body: body })).product;
+      var form = new FormData();
+      form.append('name', input.name);
+      form.append('description', input.description || '');
+      form.append('priceCents', String(Math.round(Number(input.price) * 100)));
+      form.append('categoryId', input.categoryId);
+      form.append('stock', String(input.stock));
+      form.append('visible', input.visible ? 'true' : 'false');
+      if (input.imageBlob) form.append('image', input.imageBlob, input.imageName || 'photo.jpg');
+      if (input.removeImage) form.append('removeImage', 'true');
 
-      if (input.imageBlob) {
-        var form = new FormData();
-        form.append('image', input.imageBlob, 'photo.jpg');
-        saved = (await request('/api/admin/products/' + encodeURIComponent(saved.id) + '/image', { method: 'POST', form: form })).product;
-      } else if (input.removeImage) {
-        saved = (await request('/api/admin/products/' + encodeURIComponent(saved.id) + '/image', { method: 'DELETE' })).product;
-      }
+      var path = input.id ? '/api/admin/products/' + encodeURIComponent(input.id) : '/api/admin/products';
+      var saved = (await request(path, { method: input.id ? 'PATCH' : 'POST', form: form })).product;
       return fromProduct(saved);
     },
 
@@ -195,19 +196,16 @@
     // ---------- orders ----------
 
     listOrders: async function () {
-      return (await request('/api/admin/orders')).orders.map(function (o) {
-        if (o.paymentProof && o.paymentProof.charAt(0) === '/') o.paymentProof = BASE + o.paymentProof;
-        return o;
-      });
+      return (await request('/api/admin/orders')).orders.map(fromOrder);
     },
     approvePayment: async function (id) {
-      return (await request('/api/admin/orders/' + encodeURIComponent(id) + '/approve-payment', { method: 'POST', body: {} })).order;
+      return fromOrder((await request('/api/admin/orders/' + encodeURIComponent(id) + '/approve-payment', { method: 'POST', body: {} })).order);
     },
     updateOrderStatus: async function (id, status, note) {
-      return (await request('/api/admin/orders/' + encodeURIComponent(id) + '/status', {
+      return fromOrder((await request('/api/admin/orders/' + encodeURIComponent(id) + '/status', {
         method: 'POST',
         body: { status: status, note: note || '' },
-      })).order;
+      })).order);
     },
   };
 

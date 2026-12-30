@@ -46,7 +46,7 @@ export const customerStatus = (order: StatusView) => {
     return {
       label: 'Payment failed',
       icon: 'close-circle-outline',
-      customerMessage: 'Payment was not completed, so this order is not placed. You can try paying again or cancel.',
+      customerMessage: 'Payment was not completed, so this order is not placed. You can try paying again.',
     };
   }
   return STATUS_INFO[order.status];

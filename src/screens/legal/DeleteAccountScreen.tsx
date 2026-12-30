@@ -10,7 +10,7 @@ import { useCart } from '../../store/cart';
 import { useCheckout } from '../../store/checkout';
 import { useToast } from '../../store/toast';
 import { useTheme } from '../../context/ThemeContext';
-import { font, radii, spacing, primary, danger } from '../../theme';
+import { font, radii, spacing } from '../../theme';
 
 const WILL_DELETE = [
   'Your profile, name and email address',
@@ -63,7 +63,7 @@ export const DeleteAccountScreen = () => {
         <Text style={[styles.cardTitle, { color: colors.text }]}>What will be deleted</Text>
         {WILL_DELETE.map((item) => (
           <View key={item} style={styles.row}>
-            <Icon name="close-circle-outline" size={16} color={primary} />
+            <Icon name="close-circle-outline" size={16} color={colors.primaryText} />
             <Text style={[styles.rowText, { color: colors.textMuted }]}>{item}</Text>
           </View>
         ))}
@@ -90,7 +90,7 @@ export const DeleteAccountScreen = () => {
         I understand my account will be permanently deleted.
       </ConsentCheckbox>
 
-      {errors.form ? <Text style={styles.formError}>{errors.form}</Text> : null}
+      {errors.form ? <Text style={[styles.formError, { color: colors.danger }]}>{errors.form}</Text> : null}
 
       <Button
         label={loading ? 'Deleting…' : 'Delete My Account'}
@@ -103,10 +103,10 @@ export const DeleteAccountScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  card: { borderWidth: 1, borderRadius: radii.md, padding: spacing.md, marginBottom: spacing.lg, gap: spacing.xs },
+  card: { borderWidth: StyleSheet.hairlineWidth, borderRadius: radii.md, padding: spacing.md, marginBottom: spacing.lg, gap: spacing.xs },
   cardTitle: { fontSize: font.size.sm, fontFamily: font.sansBold, marginBottom: spacing.xs },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   rowText: { fontSize: font.size.sm, fontFamily: font.sans },
   note: { fontSize: font.size.xs, fontFamily: font.sans, marginTop: spacing.sm, lineHeight: 18 },
-  formError: { color: danger, fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
+  formError: { fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
 });

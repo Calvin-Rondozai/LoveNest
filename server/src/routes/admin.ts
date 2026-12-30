@@ -1,4 +1,4 @@
-import { Hono } from 'hono';
+import { Hono, type Context } from 'hono';
 import { z } from 'zod';
 import { and, desc, eq, inArray, ne, sql } from 'drizzle-orm';
 import { auth } from '../auth.js';
@@ -7,8 +7,18 @@ import { account, category, orderItem, product, user } from '../db/schema.js';
 import { requireAdmin } from '../middleware/auth.js';
 import { ApiError, badRequest, conflict, notFound } from '../lib/errors.js';
 import { ORDER_STATUSES } from '../db/app-schema.js';
-import { LIMITS, emailAddress, parseBody, password, personName, text } from '../lib/validation.js';
-import { deleteProductImage, detectImageType, ImageTooLargeError, isAllowedImageType, MAX_IMAGE_BYTES, storeProductImage } from '../lib/storage.js';
+import { LIMITS, emailAddress, parseBody, parseWith, password, personName, text } from '../lib/validation.js';
+import {
+  deleteProductImage,
+  ImageTooLargeError,
+  InvalidImageError,
+  MAX_IMAGE_BYTES,
+  storeProductImage,
+  storeValidatedImage,
+  validateImage,
+  type StoredImage,
+  type ValidatedImage,
+} from '../lib/storage.js';
 import { productDto } from '../services/serializers.js';
 import { approvePayment, changeStatus, listOrders } from '../services/orders.js';
 import type { AppEnv } from '../app.js';
@@ -75,6 +85,76 @@ const productSchema = z.object({
 const categorySchema = z.object({
   name: text.clean(2, LIMITS.categoryName, 'Name'),
 });
+
+type ProductInput = z.output<typeof productSchema>;
+
+// Multipart form values arrive as strings. The dashboard sends the whole product (and an
+// optional photo) in one request, so creating or updating a product takes a single round trip.
+const formProductSchema = z.object({
+  name: productSchema.shape.name,
+  description: productSchema.shape.description,
+  priceCents: z.coerce
+    .number()
+    .int('Enter a whole number of cents.')
+    .min(1, 'The price must be more than zero.')
+    .max(1_000_000, 'The price looks too high.'),
+  categoryId: productSchema.shape.categoryId,
+  stock: z.coerce.number().int('Enter a whole number for stock.').min(0, 'Stock cannot be negative.').max(99_999),
+  visible: z.preprocess(
+    (value) => (typeof value === 'string' ? (value === 'true' ? true : value === 'false' ? false : value) : value),
+    z.boolean(),
+  ),
+});
+
+type ProductUpload = {
+  input: ProductInput;
+  image: ValidatedImage | null;
+  removeImage: boolean;
+};
+
+async function readProductUpload(c: Context): Promise<ProductUpload> {
+  const contentType = (c.req.header('content-type') || '').toLowerCase();
+  if (!contentType.startsWith('multipart/form-data')) {
+    return { input: await parseBody(c, productSchema), image: null, removeImage: false };
+  }
+
+  const form = (await c.req.parseBody()) as Record<string, unknown>;
+  const input = parseWith(formProductSchema, {
+    name: form.name,
+    description: form.description,
+    priceCents: form.priceCents,
+    categoryId: form.categoryId,
+    stock: form.stock,
+    visible: form.visible,
+  });
+
+  let image: ValidatedImage | null = null;
+  const file = form.image;
+  if (file !== undefined) {
+    if (!(file instanceof File)) {
+      throw badRequest('Attach a photo in the "image" field.', { image: 'Attach a photo in the "image" field.' });
+    }
+    if (file.size > MAX_IMAGE_BYTES) {
+      throw badRequest('This photo is larger than 5 MB.', { image: 'This photo is larger than 5 MB.' });
+    }
+    const validated = validateImage(new Uint8Array(await file.arrayBuffer()));
+    if (!validated) {
+      throw badRequest('Choose a real JPG, PNG or WebP image.', { image: 'Choose a real JPG, PNG or WebP image.' });
+    }
+    image = validated;
+  }
+
+  return { input, image, removeImage: form.removeImage === 'true' };
+}
+
+async function storeUpload(image: ValidatedImage): Promise<StoredImage> {
+  try {
+    return await storeValidatedImage(image);
+  } catch (e) {
+    if (e instanceof ImageTooLargeError) throw badRequest(e.message, { image: e.message });
+    throw e;
+  }
+}
 
 function slugFromName(name: string) {
   const slug = name
@@ -197,17 +277,46 @@ export const adminRoutes = new Hono<AppEnv>()
   })
 
   .post('/products', async (c) => {
-    const input = await parseBody(c, productSchema);
+    const { input, image } = await readProductUpload(c);
     await assertCategory(input.categoryId);
-    const [row] = await db.insert(product).values(input).returning();
-    return c.json({ product: productDto(row!) }, 201);
+    const stored = image ? await storeUpload(image) : null;
+    try {
+      const [row] = await db
+        .insert(product)
+        .values({ ...input, imageUrl: stored?.url ?? null, imagePublicId: stored?.publicId ?? null })
+        .returning();
+      return c.json({ product: productDto(row!) }, 201);
+    } catch (e) {
+      if (stored) await deleteProductImage(stored.publicId);
+      throw e;
+    }
   })
 
   .patch('/products/:id', async (c) => {
-    const input = await parseBody(c, productSchema);
+    const id = c.req.param('id');
+    const { input, image, removeImage } = await readProductUpload(c);
     await assertCategory(input.categoryId);
-    const [row] = await db.update(product).set(input).where(eq(product.id, c.req.param('id'))).returning();
-    if (!row) throw notFound('Product');
+    const [existing] = await db.select().from(product).where(eq(product.id, id));
+    if (!existing) throw notFound('Product');
+
+    const stored = image ? await storeUpload(image) : null;
+    const imagePatch = stored
+      ? { imageUrl: stored.url, imagePublicId: stored.publicId }
+      : removeImage
+        ? { imageUrl: null, imagePublicId: null }
+        : {};
+    let row;
+    try {
+      [row] = await db.update(product).set({ ...input, ...imagePatch }).where(eq(product.id, id)).returning();
+    } catch (e) {
+      if (stored) await deleteProductImage(stored.publicId);
+      throw e;
+    }
+    if (!row) {
+      if (stored) await deleteProductImage(stored.publicId);
+      throw notFound('Product');
+    }
+    if (stored || removeImage) await deleteProductImage(existing.imagePublicId);
     return c.json({ product: productDto(row) });
   })
 
@@ -232,13 +341,12 @@ export const adminRoutes = new Hono<AppEnv>()
     if (!(file instanceof File)) throw badRequest('Attach a photo in the "image" field.');
     if (file.size > MAX_IMAGE_BYTES) throw badRequest('This photo is larger than 5 MB.');
     const bytes = new Uint8Array(await file.arrayBuffer());
-    const type = detectImageType(bytes);
-    if (!type || !isAllowedImageType(type)) throw badRequest('Choose a JPG, PNG or WebP image.');
 
     let stored;
     try {
-      stored = await storeProductImage(bytes, type);
+      stored = await storeProductImage(bytes);
     } catch (e) {
+      if (e instanceof InvalidImageError) throw badRequest('Choose a real JPG, PNG or WebP image.');
       if (e instanceof ImageTooLargeError) throw badRequest(e.message);
       throw e;
     }

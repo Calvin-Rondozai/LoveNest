@@ -1,4 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { gunzipSync } from 'node:zlib';
 import { eq } from 'drizzle-orm';
 import { app } from '../src/app.js';
 import { call, freshIp, RECOVERY } from './helpers.js';
@@ -12,7 +13,13 @@ import { deliveryFeeCentsFor } from '../src/lib/delivery-fee.js';
 type TestResponse = Omit<Response, 'json'> & { json(): Promise<any> };
 const request = (path: string, init: RequestInit) => app.request(path, init) as Promise<TestResponse>;
 
-const PNG = Uint8Array.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0]);
+// A real 2x2 PNG so upload validation sees a complete image, not just a file signature.
+const PNG = new Uint8Array(
+  Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAAXNSR0IArs4c6QAAAARnQU1BAACxjwv8YQUAAAAJcEhZcwAADsMAAA7DAcdvqGQAAAAQSURBVBhXY3ikbP+fARkAACLnAkSUfiv7AAAAAElFTkSuQmCC',
+    'base64',
+  ),
+);
 
 let adminCookie = '';
 let products: { id: string; name: string; priceCents: number; stock: number }[] = [];
@@ -120,9 +127,14 @@ describe('checkout', () => {
     expect(sold.status).toBe(409);
     expect((await sold.json()).error.code).toBe('out_of_stock');
 
-    // Customer cancels: stock comes back.
+    // Customer cancels only while the EcoCash screenshot awaits admin approval: stock comes back.
     const { order: o } = await ok.json();
+    expect(o.paymentStatus).toBe('pending');
+    expect((await call(`/api/orders/${o.id}/cancel`, { method: 'POST', cookie })).status).toBe(409);
+    const proof = await uploadProof(cookie, o.id);
+    expect(proof.status).toBe(200);
     const cancelled = await call(`/api/orders/${o.id}/cancel`, { method: 'POST', cookie });
+    expect(cancelled.status).toBe(200);
     expect(cancelled.json.order.status).toBe('cancelled');
     const [after] = await db.select().from(product).where(eq(product.id, p.id));
     expect(after!.stock).toBe(1);
@@ -139,9 +151,9 @@ describe('checkout', () => {
   });
 });
 
-async function uploadProof(cookie: string, orderId: string) {
+async function uploadProof(cookie: string, orderId: string, bytes: Uint8Array = PNG) {
   const form = new FormData();
-  form.append('image', new File([PNG], 'proof.png', { type: 'image/png' }));
+  form.append('image', new File([bytes], 'proof.png', { type: 'image/png' }));
   return request(`/api/orders/${orderId}/proof`, {
     method: 'POST',
     headers: { cookie, 'x-forwarded-for': freshIp() },
@@ -173,6 +185,28 @@ describe('EcoCash screenshot payment', () => {
     const proof = await call(`/api/orders/${o.id}/proof`, { method: 'POST', cookie, body: { image: b64 } });
     expect(proof.status).toBe(200);
     expect(proof.json.order.paymentStatus).toBe('pending_verification');
+  });
+
+  it('rejects screenshots that are not real images or have hidden payloads', async () => {
+    resetRateLimits();
+    const cookie = await signUp('momo-fake@example.com');
+    const { order: o } = await (await checkout(cookie, { ...delivery, items: [{ productId: products[4]!.id, quantity: 1 }] })).json();
+
+    const html = new TextEncoder().encode('<!doctype html><script>alert(1)</script>');
+    expect((await uploadProof(cookie, o.id, html)).status).toBe(400);
+    const svg = new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg" onload="alert(1)"/>');
+    expect((await uploadProof(cookie, o.id, svg)).status).toBe(400);
+    const appended = new Uint8Array([...PNG, ...new TextEncoder().encode('<script>alert(1)</script>')]);
+    expect((await uploadProof(cookie, o.id, appended)).status).toBe(400);
+
+    const badBase64 = await call(`/api/orders/${o.id}/proof`, { method: 'POST', cookie, body: { image: 'not base64 !!' } });
+    expect(badBase64.status).toBe(400);
+
+    const order = await call(`/api/orders/${o.id}`, { cookie });
+    expect(order.json.order.paymentStatus).toBe('pending');
+
+    const valid = await uploadProof(cookie, o.id);
+    expect(valid.status).toBe(200);
   });
 
   it('lets an admin approve a screenshot and confirm the order', async () => {
@@ -232,6 +266,26 @@ describe('admin: orders', () => {
     const locked = await call(`/api/admin/orders/${o.id}/status`, { method: 'POST', cookie: adminCookie, body: { status: 'cancelled' } });
     expect(locked.status).toBe(409);
     vi.useRealTimers();
+  });
+
+  it('only allows cancelling an order while the EcoCash screenshot awaits approval', async () => {
+    resetRateLimits();
+    const cookie = await signUp('cancel-window@example.com', 'Cancel Window');
+    const { order: o } = await (await checkout(cookie, { ...delivery, items: [{ productId: products[5]!.id, quantity: 1 }] })).json();
+
+    // Payment still pending: the admin cannot cancel.
+    const pending = await call(`/api/admin/orders/${o.id}/status`, { method: 'POST', cookie: adminCookie, body: { status: 'cancelled' } });
+    expect(pending.status).toBe(409);
+    expect(pending.json.error.code).toBe('cannot_cancel');
+
+    // Once the customer uploads the screenshot the cancel becomes possible.
+    await uploadProof(cookie, o.id);
+    const okCancel = await call(`/api/admin/orders/${o.id}/status`, { method: 'POST', cookie: adminCookie, body: { status: 'cancelled' } });
+    expect(okCancel.status).toBe(200);
+    expect(okCancel.json.order.status).toBe('cancelled');
+
+    // A cancelled order cannot move on.
+    expect((await call(`/api/admin/orders/${o.id}/status`, { method: 'POST', cookie: adminCookie, body: { status: 'confirmed' } })).status).toBe(409);
   });
 });
 
@@ -327,6 +381,54 @@ describe('admin: products', () => {
     // Deleting the product removes its photo too.
     expect((await request(photo, {})).status).toBe(404);
   });
+
+  it('creates and updates a product with its photo in one multipart request', async () => {
+    const form = new FormData();
+    form.append('name', 'Multipart Bouquet');
+    form.append('description', 'Saved in one request.');
+    form.append('priceCents', '3450');
+    form.append('categoryId', 'flowers');
+    form.append('stock', '4');
+    form.append('visible', 'true');
+    form.append('image', new File([PNG], 'bouquet.png', { type: 'image/png' }));
+    const created = await request('/api/admin/products', { method: 'POST', headers: { cookie: adminCookie }, body: form });
+    expect(created.status).toBe(201);
+    const createdProduct = (await created.json()).product;
+    expect(createdProduct).toMatchObject({ name: 'Multipart Bouquet', priceCents: 3450, stock: 4, visible: true });
+    expect(createdProduct.image).toMatch(/^\/images\/[0-9a-f-]{36}$/);
+
+    // Updating details and removing the photo also takes one request.
+    const edit = new FormData();
+    edit.append('name', 'Multipart Bouquet Updated');
+    edit.append('description', '');
+    edit.append('priceCents', '3600');
+    edit.append('categoryId', 'flowers');
+    edit.append('stock', '5');
+    edit.append('visible', 'false');
+    edit.append('removeImage', 'true');
+    const patched = await request(`/api/admin/products/${createdProduct.id}`, { method: 'PATCH', headers: { cookie: adminCookie }, body: edit });
+    expect(patched.status).toBe(200);
+    const updated = (await patched.json()).product;
+    expect(updated).toMatchObject({ name: 'Multipart Bouquet Updated', priceCents: 3600, stock: 5, visible: false, image: null });
+    expect((await request(createdProduct.image, {})).status).toBe(404);
+
+    // A disguised upload is rejected before any product is created.
+    const before = await db.$count(product);
+    const bad = new FormData();
+    bad.append('name', 'Disguised Upload');
+    bad.append('description', '');
+    bad.append('priceCents', '1200');
+    bad.append('categoryId', 'flowers');
+    bad.append('stock', '1');
+    bad.append('visible', 'true');
+    bad.append('image', new File([new TextEncoder().encode('<script>')], 'evil.png', { type: 'image/png' }));
+    const rejected = await request('/api/admin/products', { method: 'POST', headers: { cookie: adminCookie }, body: bad });
+    expect(rejected.status).toBe(400);
+    expect((await rejected.json()).error.fields.image).toBeDefined();
+    expect(await db.$count(product)).toBe(before);
+
+    expect((await call(`/api/admin/products/${createdProduct.id}`, { method: 'DELETE', cookie: adminCookie })).status).toBe(204);
+  });
 });
 
 describe('admin: categories', () => {
@@ -368,5 +470,25 @@ describe('security', () => {
     const res = await request('/admin/', {});
     expect(res.status).toBe(200);
     expect(res.headers.get('content-security-policy')).toContain("script-src 'self'");
+  });
+
+  it('compresses text responses and caches versioned assets', async () => {
+    const css = await request('/admin/css/admin.css', { headers: { 'accept-encoding': 'gzip' } });
+    expect(css.status).toBe(200);
+    expect(css.headers.get('content-encoding')).toBe('gzip');
+    expect(css.headers.get('vary')).toContain('Accept-Encoding');
+    expect(css.headers.get('cache-control')).toContain('immutable');
+    const body = gunzipSync(Buffer.from(await css.arrayBuffer())).toString('utf8');
+    expect(body).toContain('--ln-bg');
+
+    const html = await request('/admin/', { headers: { 'accept-encoding': 'gzip' } });
+    expect(html.status).toBe(200);
+    expect(html.headers.get('cache-control')).toBe('no-cache');
+    expect(html.headers.get('content-encoding')).toBe('gzip');
+
+    // Already-compressed image responses are not re-compressed.
+    const image = await request('/admin/img/logo.png', { headers: { 'accept-encoding': 'gzip' } });
+    expect(image.status).toBe(200);
+    expect(image.headers.get('content-encoding')).toBeNull();
   });
 });

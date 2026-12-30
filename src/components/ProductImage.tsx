@@ -1,20 +1,23 @@
 import { useState } from 'react';
-import { View, Image, StyleSheet, ViewStyle } from 'react-native';
+import { View, Image, StyleSheet, StyleProp, ViewStyle, ImageResizeMode } from 'react-native';
 import { Icon } from './Icon';
 import { Product } from '../data/catalog';
 import { useCatalog, productIcon } from '../store/catalog';
 import { useTheme } from '../context/ThemeContext';
-import { primary } from '../theme';
 
-type Props = { product: Product; iconSize: number; style: ViewStyle };
+type Props = {
+  product: Product;
+  iconSize: number;
+  style?: StyleProp<ViewStyle>;
+  resizeMode?: ImageResizeMode;
+};
 
 /** Product photo from the server, or the product/category icon when there is none (or it fails). */
-export const ProductImage = ({ product, iconSize, style }: Props) => {
+export const ProductImage = ({ product, iconSize, style, resizeMode = 'cover' }: Props) => {
   const { colors } = useTheme();
   const categories = useCatalog((s) => s.categories);
   const [failed, setFailed] = useState(false);
   const icon = productIcon(product, categories);
-  console.log('[debug-image]', product.name, JSON.stringify(product.image), failed);
 
   return (
     <View style={[styles.wrap, { backgroundColor: colors.surfaceAlt }, style]}>
@@ -22,12 +25,12 @@ export const ProductImage = ({ product, iconSize, style }: Props) => {
         <Image
           source={{ uri: product.image }}
           style={StyleSheet.absoluteFill}
-          resizeMode="cover"
+          resizeMode={resizeMode}
           onError={() => setFailed(true)}
           accessibilityLabel={product.name}
         />
       ) : (
-        <Icon name={icon.name} iconSet={icon.set} size={iconSize} color={primary} />
+        <Icon name={icon.name} iconSet={icon.set} size={iconSize} color={colors.primaryText} />
       )}
     </View>
   );

@@ -9,7 +9,8 @@ import { useAuth, AuthError } from '../store/auth';
 import { useToast } from '../store/toast';
 import { useLockout, formatWait } from '../utils/rateLimit';
 import { passwordError, confirmError, compactErrors, LIMITS } from '../utils/validation';
-import { font, spacing, danger, primary } from '../theme';
+import { useTheme } from '../context/ThemeContext';
+import { font, spacing } from '../theme';
 import { RootStackParamList } from '../navigation/types';
 
 type Errors = { current?: string; password?: string; confirm?: string; form?: string };
@@ -18,6 +19,7 @@ export const ChangePasswordScreen = () => {
   const navigation = useNavigation();
   // Forced: an admin created this account with a temporary password.
   const forced = Boolean(useRoute<RouteProp<RootStackParamList, 'ChangePassword'>>().params?.forced);
+  const { colors } = useTheme();
   const signOut = useAuth((s) => s.signOut);
   const user = useAuth((s) => s.user);
   const changePassword = useAuth((s) => s.changePassword);
@@ -104,14 +106,20 @@ export const ChangePasswordScreen = () => {
       />
 
       {locked ? (
-        <Text style={styles.formError}>Too many incorrect attempts. Try again in {formatWait(remaining)}.</Text>
+        <Text style={[styles.formError, { color: colors.danger }]}>
+          Too many incorrect attempts. Try again in {formatWait(remaining)}.
+        </Text>
       ) : errors.form ? (
-        <Text style={styles.formError}>{errors.form}</Text>
+        <Text style={[styles.formError, { color: colors.danger }]}>{errors.form}</Text>
       ) : null}
 
       <Button label={loading ? 'Saving...' : 'Update Password'} onPress={submit} disabled={loading || locked} />
       {forced ? (
-        <Text style={styles.signOut} onPress={() => signOut()} suppressHighlighting>
+        <Text
+          style={[styles.signOut, { color: colors.primaryText }]}
+          onPress={() => signOut()}
+          suppressHighlighting
+        >
           Sign Out
         </Text>
       ) : null}
@@ -120,6 +128,6 @@ export const ChangePasswordScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  signOut: { color: primary, fontSize: font.size.md, fontFamily: font.sansBold, textAlign: 'center', marginTop: spacing.lg, paddingVertical: spacing.sm },
-  formError: { color: danger, fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
+  signOut: { fontSize: font.size.md, fontFamily: font.sansBold, textAlign: 'center', marginTop: spacing.lg, paddingVertical: spacing.sm },
+  formError: { fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
 });

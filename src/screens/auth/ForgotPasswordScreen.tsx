@@ -9,12 +9,14 @@ import { useAuth, AuthError } from '../../store/auth';
 import { useLockout, formatWait } from '../../utils/rateLimit';
 import { emailError, LIMITS } from '../../utils/validation';
 import { openWhatsApp } from '../../utils/whatsapp';
-import { font, spacing, danger } from '../../theme';
+import { useTheme } from '../../context/ThemeContext';
+import { font, spacing } from '../../theme';
 import { RootStackParamList } from '../../navigation/types';
 
 export const ForgotPasswordScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const route = useRoute<RouteProp<RootStackParamList, 'ForgotPassword'>>();
+  const { colors } = useTheme();
   const lookupRecoveryQuestion = useAuth((s) => s.lookupRecoveryQuestion);
   const { locked, remaining, lock } = useLockout();
 
@@ -67,9 +69,11 @@ export const ForgotPasswordScreen = () => {
         error={error}
       />
       {locked ? (
-        <Text style={styles.formError}>Too many attempts. Try again in {formatWait(remaining)}.</Text>
+        <Text style={[styles.formError, { color: colors.danger }]}>
+          Too many attempts. Try again in {formatWait(remaining)}.
+        </Text>
       ) : formError ? (
-        <Text style={styles.formError}>{formError}</Text>
+        <Text style={[styles.formError, { color: colors.danger }]}>{formError}</Text>
       ) : null}
       <Button label={loading ? 'Looking up…' : 'Continue'} onPress={submit} disabled={loading || locked} />
       {needsSupport ? (
@@ -86,6 +90,6 @@ export const ForgotPasswordScreen = () => {
 };
 
 const styles = StyleSheet.create({
-  formError: { color: danger, fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
+  formError: { fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
   support: { marginTop: spacing.md },
 });

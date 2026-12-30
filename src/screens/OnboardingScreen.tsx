@@ -5,7 +5,7 @@ import { Icon } from '../components/Icon';
 import { Button } from '../components/Button';
 import { useOnboarding } from '../store/onboarding';
 import { useTheme } from '../context/ThemeContext';
-import { font, radii, spacing, primary, onPrimary } from '../theme';
+import { font, radii, spacing } from '../theme';
 
 type Slide = { key: string; icon?: string; title: string; script: string; body: string };
 
@@ -32,9 +32,12 @@ const SLIDES: Slide[] = [
   },
 ];
 
+const MAX_CONTENT_WIDTH = 560;
+
 export const OnboardingScreen = () => {
   const { colors } = useTheme();
   const { width } = useWindowDimensions();
+  const slideWidth = Math.min(width, MAX_CONTENT_WIDTH);
   const complete = useOnboarding((s) => s.complete);
   const listRef = useRef<FlatList<Slide>>(null);
   const scrollX = useRef(new Animated.Value(0)).current;
@@ -51,58 +54,67 @@ export const OnboardingScreen = () => {
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]}>
       <View style={styles.topBar}>
         <Text style={[styles.brand, { color: colors.text }]}>
-          Love<Text style={{ color: primary }}>Nest</Text>
+          Love<Text style={{ color: colors.primaryText }}>Nest</Text>
         </Text>
         {!isLast ? (
-          <Pressable onPress={complete} hitSlop={12}>
+          <Pressable
+            onPress={complete}
+            hitSlop={12}
+            accessibilityRole="button"
+            accessibilityLabel="Skip onboarding"
+            style={({ pressed }) => [styles.skipButton, { opacity: pressed ? 0.6 : 1 }]}
+          >
             <Text style={[styles.skip, { color: colors.textMuted }]}>Skip</Text>
           </Pressable>
         ) : null}
       </View>
 
-      <Animated.FlatList
-        ref={listRef}
-        data={SLIDES}
-        keyExtractor={(s) => s.key}
-        horizontal
-        pagingEnabled
-        bounces={false}
-        showsHorizontalScrollIndicator={false}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false })}
-        onViewableItemsChanged={onViewableItemsChanged}
-        viewabilityConfig={{ viewAreaCoveragePercentThreshold: 50 }}
-        getItemLayout={(_, i) => ({ length: width, offset: width * i, index: i })}
-        renderItem={({ item }) => (
-          <View style={[styles.slide, { width }]}>
-            <View style={[styles.artOuter, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
-              <View style={[styles.artInner, { backgroundColor: colors.surface }]}>
-                {item.icon ? (
-                  <View style={styles.iconDisc}>
-                    <Icon name={item.icon} size={56} color={onPrimary} />
-                  </View>
-                ) : (
-                  <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
-                )}
+      <View style={styles.listWrap}>
+        <Animated.FlatList
+          ref={listRef}
+          data={SLIDES}
+          keyExtractor={(s) => s.key}
+          horizontal
+          pagingEnabled
+          bounces={false}
+          showsHorizontalScrollIndicator={false}
+          style={{ width: slideWidth }}
+          onScroll={Animated.event([{ nativeEvent: { contentOffset: { x: scrollX } } }], { useNativeDriver: false })}
+          onViewableItemsChanged={onViewableItemsChanged}
+          viewabilityConfig={{ viewAreaCoveragePercentThreshold: 50 }}
+          getItemLayout={(_, i) => ({ length: slideWidth, offset: slideWidth * i, index: i })}
+          renderItem={({ item }) => (
+            <View style={[styles.slide, { width: slideWidth }]}>
+              <View style={[styles.artOuter, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+                <View style={[styles.artInner, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  {item.icon ? (
+                    <View style={[styles.iconDisc, { backgroundColor: colors.primary }]}>
+                      <Icon name={item.icon} size={52} color={colors.onPrimary} />
+                    </View>
+                  ) : (
+                    <Image source={require('../../assets/logo.png')} style={styles.logo} resizeMode="contain" />
+                  )}
+                </View>
+                <View style={[styles.floatHeart, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+                  <Icon name="heart" size={18} color={colors.primaryText} />
+                </View>
               </View>
-              <View style={[styles.floatHeart, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-                <Icon name="heart" size={18} color={primary} />
-              </View>
-            </View>
 
-            <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
-            <Text style={styles.script}>{item.script}</Text>
-            <Text style={[styles.body, { color: colors.textMuted }]}>{item.body}</Text>
-          </View>
-        )}
-      />
+              <Text style={[styles.title, { color: colors.text }]}>{item.title}</Text>
+              <Text style={[styles.script, { color: colors.primaryText }]}>{item.script}</Text>
+              <Text style={[styles.body, { color: colors.textMuted }]}>{item.body}</Text>
+            </View>
+          )}
+        />
+      </View>
 
       <View style={styles.footer}>
         <View style={styles.dots}>
           {SLIDES.map((s, i) => {
-            const inputRange = [(i - 1) * width, i * width, (i + 1) * width];
+            const inputRange = [(i - 1) * slideWidth, i * slideWidth, (i + 1) * slideWidth];
             const dotWidth = scrollX.interpolate({ inputRange, outputRange: [8, 24, 8], extrapolate: 'clamp' });
             const opacity = scrollX.interpolate({ inputRange, outputRange: [0.35, 1, 0.35], extrapolate: 'clamp' });
-            return <Animated.View key={s.key} style={[styles.dot, { width: dotWidth, opacity }]} />;
+            return <Animated.View key={s.key} style={[styles.dot, { width: dotWidth, opacity, backgroundColor: colors.primary }]} />;
           })}
         </View>
         <Button label={isLast ? 'Get Started' : 'Next'} onPress={next} />
@@ -117,40 +129,59 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: MAX_CONTENT_WIDTH,
     paddingHorizontal: spacing.lg,
     paddingTop: spacing.sm,
-    minHeight: 40,
+    minHeight: 44,
   },
-  brand: { fontSize: font.size.lg, fontFamily: font.sansBold },
+  brand: { fontSize: font.size.lg, fontFamily: font.sansBold, letterSpacing: -0.3 },
+  skipButton: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.xs },
   skip: { fontSize: font.size.sm, fontFamily: font.sansSemi },
+  listWrap: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   slide: { flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.xl },
   artOuter: {
-    width: 240,
-    height: 240,
+    width: 232,
+    height: 232,
     borderRadius: radii.pill,
-    borderWidth: 1.5,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: spacing.xxl,
+    marginBottom: spacing.xl,
   },
-  artInner: { width: 176, height: 176, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
-  iconDisc: { width: 112, height: 112, borderRadius: radii.pill, backgroundColor: primary, alignItems: 'center', justifyContent: 'center' },
-  logo: { width: 120, height: 120 },
+  artInner: {
+    width: 168,
+    height: 168,
+    borderRadius: radii.pill,
+    borderWidth: StyleSheet.hairlineWidth,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  iconDisc: { width: 108, height: 108, borderRadius: radii.pill, alignItems: 'center', justifyContent: 'center' },
+  logo: { width: 116, height: 116 },
   floatHeart: {
     position: 'absolute',
-    top: 18,
-    right: 18,
+    top: 20,
+    right: 20,
     width: 40,
     height: 40,
     borderRadius: radii.pill,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  title: { fontSize: font.size.xl, fontFamily: font.sansBold, textAlign: 'center' },
-  script: { fontFamily: font.script, color: primary, fontSize: font.size.xxl, textAlign: 'center', marginTop: -4, marginBottom: spacing.md },
-  body: { fontSize: font.size.sm, fontFamily: font.sans, textAlign: 'center', lineHeight: 22, maxWidth: 300 },
-  footer: { paddingHorizontal: spacing.lg, paddingBottom: spacing.lg, gap: spacing.lg },
+  title: { fontSize: font.size.xl, fontFamily: font.sansBold, textAlign: 'center', letterSpacing: -0.4 },
+  script: { fontFamily: font.script, fontSize: font.size.xxl, textAlign: 'center', marginTop: -4, marginBottom: spacing.md },
+  body: { fontSize: font.size.sm, fontFamily: font.sans, textAlign: 'center', lineHeight: 22, maxWidth: 310 },
+  footer: {
+    width: '100%',
+    maxWidth: MAX_CONTENT_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: spacing.lg,
+    paddingBottom: spacing.lg,
+    gap: spacing.lg,
+  },
   dots: { flexDirection: 'row', justifyContent: 'center', gap: spacing.xs },
-  dot: { height: 8, borderRadius: radii.pill, backgroundColor: primary },
+  dot: { height: 8, borderRadius: radii.pill },
 });

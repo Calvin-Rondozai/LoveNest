@@ -1,37 +1,49 @@
-import { Pressable, Text, View, StyleSheet, ViewStyle } from 'react-native';
-import { Icon } from './Icon';
+import { Pressable, Text, StyleSheet, StyleProp, ViewStyle } from 'react-native';
 import { Category } from '../data/catalog';
 import { useTheme } from '../context/ThemeContext';
-import { font, radii, spacing, primary } from '../theme';
+import { font, radii } from '../theme';
 
-type Props = { category: Category; selected?: boolean; onPress: () => void; style?: ViewStyle };
+type Props = { category: Category; selected?: boolean; onPress: () => void; style?: StyleProp<ViewStyle> };
 
 export const CategoryTile = ({ category, selected, onPress, style }: Props) => {
   const { colors } = useTheme();
   return (
-    <Pressable onPress={onPress} style={[styles.wrap, style]}>
-      <View
-        style={[
-          styles.iconBox,
-          { backgroundColor: colors.surfaceAlt, borderColor: selected ? primary : 'transparent' },
-        ]}
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={category.name}
+      accessibilityState={{ selected: !!selected }}
+      style={({ pressed }) => [
+        styles.pill,
+        {
+          backgroundColor: selected ? colors.primary : colors.surface,
+          borderColor: selected ? colors.primary : colors.border,
+        },
+        pressed && styles.pressed,
+        style,
+      ]}
+    >
+      <Text
+        style={[styles.label, { color: selected ? colors.onPrimary : colors.text }]}
+        numberOfLines={1}
       >
-        <Icon name={category.icon} iconSet={category.iconSet} size={20} color={primary} />
-      </View>
-      <Text style={[styles.label, { color: selected ? primary : colors.textMuted }]}>{category.name}</Text>
+        {category.name}
+      </Text>
     </Pressable>
   );
 };
 
 const styles = StyleSheet.create({
-  wrap: { alignItems: 'center', gap: spacing.xs },
-  iconBox: {
-    width: 48,
-    height: 48,
-    borderRadius: radii.md,
-    borderWidth: 1.5,
+  pill: {
+    alignSelf: 'flex-start',
+    minHeight: 40,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: radii.pill,
+    borderWidth: 1,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  label: { fontSize: font.size.xs, fontFamily: font.sansMedium, textAlign: 'center' },
+  pressed: { opacity: 0.78, transform: [{ scale: 0.98 }] },
+  label: { fontSize: 13, fontFamily: font.sansSemi },
 });

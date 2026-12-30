@@ -20,6 +20,7 @@
     userQuery: '',
     userRole: 'all',
     pendingImage: undefined, // undefined = unchanged, null = removed, { blob, url } = new photo
+    imageBusy: false,
   };
 
   // ---------- helpers ----------
@@ -30,6 +31,23 @@
       .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
   function money(n) { return 'US$' + Number(n).toFixed(2); }
+  function debounce(fn, wait) {
+    var timer = null;
+    return function () {
+      var args = arguments, ctx = this;
+      clearTimeout(timer);
+      timer = setTimeout(function () { fn.apply(ctx, args); }, wait);
+    };
+  }
+  function upsert(list, item) {
+    var index = list.findIndex(function (x) { return x.id === item.id; });
+    if (index === -1) list.unshift(item);
+    else list[index] = item;
+    return list;
+  }
+  function formatBytes(bytes) {
+    return bytes >= 1048576 ? (bytes / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
   function formatDate(iso) {
     return new Date(iso).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
   }
@@ -48,6 +66,65 @@
     return c ? c.name : 'Uncategorised';
   }
 
+  // ---------- appearance (light, dark or system, saved in the browser) ----------
+
+  var THEME_ICONS = { light: 'bi-sun', dark: 'bi-moon-stars', system: 'bi-circle-half' };
+  var THEME_LABELS = { light: 'Light', dark: 'Dark', system: 'System' };
+  function syncThemeUI() {
+    var theme = window.LoveNestTheme;
+    if (!theme) return;
+    var mode = theme.getMode();
+    $$('[data-theme-mode]').forEach(function (btn) {
+      var on = btn.dataset.themeMode === mode;
+      btn.setAttribute('aria-checked', String(on));
+      var check = $('.theme-check', btn);
+      if (check) check.hidden = !on;
+    });
+    $$('[data-theme-toggle]').forEach(function (btn) {
+      var icon = $('.theme-toggle-icon', btn);
+      if (icon) icon.className = 'bi ' + (THEME_ICONS[mode] || THEME_ICONS.system) + ' theme-toggle-icon';
+      btn.setAttribute('aria-label', 'Appearance: ' + (THEME_LABELS[mode] || THEME_LABELS.system));
+      btn.title = 'Appearance: ' + (THEME_LABELS[mode] || THEME_LABELS.system);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-theme-mode]');
+    if (!btn || !window.LoveNestTheme) return;
+    window.LoveNestTheme.setMode(btn.dataset.themeMode);
+    syncThemeUI();
+  });
+  window.addEventListener('lovenest:themechange', syncThemeUI);
+  syncThemeUI();
+
+  // ---------- appearance (light, dark or system, saved in the browser) ----------
+
+  var THEME_ICONS = { light: 'bi-sun', dark: 'bi-moon-stars', system: 'bi-circle-half' };
+  var THEME_LABELS = { light: 'Light', dark: 'Dark', system: 'System' };
+  function syncThemeUI() {
+    var theme = window.LoveNestTheme;
+    if (!theme) return;
+    var mode = theme.getMode();
+    $('[data-theme-mode]').forEach(function (btn) {
+      var on = btn.dataset.themeMode === mode;
+      btn.setAttribute('aria-checked', String(on));
+      var check = $('.theme-check', btn);
+      if (check) check.hidden = !on;
+    });
+    $('[data-theme-toggle]').forEach(function (btn) {
+      var icon = $('.theme-toggle-icon', btn);
+      if (icon) icon.className = 'bi ' + (THEME_ICONS[mode] || THEME_ICONS.system) + ' theme-toggle-icon';
+      btn.setAttribute('aria-label', 'Appearance: ' + (THEME_LABELS[mode] || THEME_LABELS.system));
+      btn.title = 'Appearance: ' + (THEME_LABELS[mode] || THEME_LABELS.system);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-theme-mode]');
+    if (!btn || !window.LoveNestTheme) return;
+    window.LoveNestTheme.setMode(btn.dataset.themeMode);
+    syncThemeUI();
+  });
+  window.addEventListener('lovenest:themechange', syncThemeUI);
+  syncThemeUI();
   // ---------- validation (mirrors the mobile app's rules) ----------
 
   var EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
@@ -128,6 +205,17 @@
     });
     if (first) first.focus();
     return Object.keys(errors).some(function (k) { return errors[k]; });
+  }
+  function showFieldErrors(form, fields, inputs) {
+    var usable = {};
+    var any = false;
+    Object.keys(fields || {}).forEach(function (key) {
+      var el = $('[data-error-for="' + key + '"]', form);
+      if (el && fields[key]) { usable[key] = fields[key]; any = true; }
+    });
+    if (!any) return false;
+    showErrors(form, usable, inputs);
+    return true;
   }
   // Editing a field clears its own error so stale messages never linger.
   function clearFieldError(e) {
@@ -409,7 +497,8 @@
     return '<span class="status ' + cls + '"><i class="bi ' + info.icon + '" aria-hidden="true"></i>' + esc(info.label) + '</span>';
   }
 
-  $('#order-search').addEventListener('input', function () { state.orderQuery = this.value; renderOrders(); });
+  var renderOrdersSoon = debounce(renderOrders, 120);
+  $('#order-search').addEventListener('input', function () { state.orderQuery = this.value; renderOrdersSoon(); });
   $('#order-filter').addEventListener('click', function (e) {
     var btn = e.target.closest('[data-filter]');
     if (!btn) return;
@@ -471,23 +560,23 @@
     if (flow.isFinal(o.status)) {
       update = '<p class="final-note"><i class="bi bi-lock" aria-hidden="true"></i>This order is ' + esc(info.label.toLowerCase()) + ' and can no longer be updated.</p>';
     } else if (o.paymentStatus === 'pending_verification') {
+      // Cancel is only available while the order is still placed and the screenshot awaits approval.
+      var cancelButton = o.status === 'placed'
+        ? '<button type="button" class="btn btn-plain btn-destructive" data-action="cancel-order" data-id="' + esc(o.id) + '"><i class="bi bi-x-circle" aria-hidden="true"></i>Cancel Order</button>'
+        : '';
       update = '<p class="group-footnote">Check the screenshot against EcoCash, then approve if the money arrived.</p>' +
         '<div class="update-actions">' +
           '<button type="button" class="btn btn-primary btn-lg" data-action="approve-payment" data-id="' + esc(o.id) + '"><i class="bi bi-check2-circle" aria-hidden="true"></i>Approve payment</button>' +
-          '<button type="button" class="btn btn-plain btn-destructive" data-action="cancel-order" data-id="' + esc(o.id) + '"><i class="bi bi-x-circle" aria-hidden="true"></i>Cancel Order</button>' +
+          cancelButton +
         '</div>';
     } else if (o.paymentStatus !== 'paid') {
-      update = '<p class="group-footnote">Waiting for the customer to send EcoCash and upload a screenshot.</p>' +
-        '<div class="update-actions">' +
-          '<button type="button" class="btn btn-plain btn-destructive" data-action="cancel-order" data-id="' + esc(o.id) + '"><i class="bi bi-x-circle" aria-hidden="true"></i>Cancel Order</button>' +
-        '</div>';
+      update = '<p class="group-footnote">Waiting for the customer to send EcoCash and upload a screenshot.</p>';
     } else {
       update = '<div class="grouped-fields"><label for="order-note" class="visually-hidden">Message to the customer</label>' +
           '<textarea id="order-note" class="field-input field-textarea" rows="2" maxlength="200" placeholder="Optional message to the customer, for example: Driver Blessing is on the way."></textarea></div>' +
         '<p class="group-footnote">The customer sees the new step and this message in the app.</p>' +
         '<div class="update-actions">' +
           '<button type="button" class="btn btn-primary btn-lg" data-action="advance-order" data-id="' + esc(o.id) + '"><i class="bi ' + flow.INFO[next].icon + '" aria-hidden="true"></i>' + esc(flow.INFO[next].action) + '</button>' +
-          '<button type="button" class="btn btn-plain btn-destructive" data-action="cancel-order" data-id="' + esc(o.id) + '"><i class="bi bi-x-circle" aria-hidden="true"></i>Cancel Order</button>' +
         '</div>';
     }
 
@@ -544,7 +633,7 @@
     if (button) setBusy(button, true, 'Updating…');
     try {
       var updated = await api.updateOrderStatus(id, status, note);
-      state.orders = await api.listOrders();
+      state.orders = upsert(state.orders, updated);
       render();
       renderOrderSheet();
       // The re-render removed the focused button; keep focus inside the sheet so Escape and Tab still work.
@@ -618,8 +707,8 @@
     addingCategory = true;
     if (button) setBusy(button, true, 'Adding…');
     try {
-      await api.createCategory(name);
-      await api.loadCategories();
+      var created = await api.createCategory(name);
+      api.categories.push(created);
       fillCategorySelects();
       renderCategoryList();
       renderProducts();
@@ -646,7 +735,8 @@
     });
   }
 
-  $('#product-search').addEventListener('input', function () { state.productQuery = this.value; renderProducts(); });
+  var renderProductsSoon = debounce(renderProducts, 120);
+  $('#product-search').addEventListener('input', function () { state.productQuery = this.value; renderProductsSoon(); });
   categoryFilter.addEventListener('change', function () { state.productCategory = this.value; renderProducts(); });
 
   function renderProducts() {
@@ -665,7 +755,7 @@
           ? '<span class="status status-warn"><i class="bi bi-exclamation-triangle" aria-hidden="true"></i>Out of stock</span>'
           : '<span class="status status-ok"><i class="bi bi-check-circle" aria-hidden="true"></i>' + esc(p.stock) + ' in stock</span>';
       return '<article class="product-card' + (p.visible ? '' : ' is-hidden') + '">' +
-        '<div class="product-media">' + (p.image ? '<img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy">' : '<i class="bi bi-image" aria-hidden="true"></i>') + '</div>' +
+        '<div class="product-media">' + (p.image ? '<img src="' + esc(p.image) + '" alt="' + esc(p.name) + '" loading="lazy" decoding="async">' : '<i class="bi bi-image" aria-hidden="true"></i>') + '</div>' +
         '<div class="product-body"><div class="product-info">' +
           '<h3 class="product-name">' + esc(p.name) + '</h3>' +
           '<p class="product-meta">' + esc(categoryName(p.categoryId)) + '</p>' +
@@ -702,6 +792,11 @@
   function openProduct(product) {
     clearErrors(productForm);
     productForm.reset();
+    imageCheck++;
+    state.imageBusy = false;
+    imageDrop.classList.remove('is-busy');
+    setImageStatus('');
+    releasePreview();
     state.pendingImage = undefined;
     $('#product-id').value = product ? product.id : '';
     $('#product-modal-title').textContent = product ? 'Edit Product' : 'New Product';
@@ -716,6 +811,13 @@
     productModal.show();
   }
   productModalEl.addEventListener('shown.bs.modal', function () { productInputs.name.focus(); });
+  productModalEl.addEventListener('hidden.bs.modal', function () {
+    imageCheck++;
+    state.imageBusy = false;
+    imageDrop.classList.remove('is-busy');
+    releasePreview();
+    state.pendingImage = undefined;
+  });
 
   function updateCounter() { $('#desc-counter').textContent = productInputs.description.value.length + '/500'; }
   productInputs.description.addEventListener('input', updateCounter);
@@ -725,7 +827,11 @@
   var imageInput = $('#image-input');
   var imageDrop = $('#image-drop');
   var MAX_IMAGE_BYTES = 5 * 1024 * 1024;
-  var IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+  var MAX_IMAGE_PIXELS = 25 * 1000 * 1000;
+  // Stay below the server's 2 MB database photo limit so uploads work with or without Cloudinary.
+  var MAX_UPLOAD_BYTES = 1.8 * 1024 * 1024;
+  var MAX_IMAGE_SIDE = 1600;
+  var imageCheck = 0;
 
   function showImage(src) {
     var img = $('#image-preview');
@@ -734,13 +840,41 @@
     $('#image-empty').hidden = !!src;
     $('#image-actions').hidden = !src;
   }
+  function setImageStatus(text, busy) {
+    var el = $('#image-status');
+    if (!el) return;
+    var icon = $('#image-status-icon');
+    var label = $('#image-status-text');
+    if (!text) {
+      el.hidden = true;
+      el.classList.remove('is-busy');
+      label.textContent = '';
+      return;
+    }
+    el.hidden = false;
+    el.classList.toggle('is-busy', !!busy);
+    if (icon) icon.className = busy ? 'bi bi-arrow-repeat spin' : 'bi bi-check-circle';
+    label.textContent = text;
+  }
+  function clearImageError() {
+    var el = $('[data-error-for="image"]', productForm);
+    if (el) { el.hidden = true; el.textContent = ''; }
+  }
   function pickImage() { imageInput.click(); }
   imageDrop.addEventListener('click', pickImage);
   imageDrop.addEventListener('keydown', function (e) {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pickImage(); }
   });
   $('#image-change').addEventListener('click', pickImage);
-  $('#image-remove').addEventListener('click', function () { releasePreview(); state.pendingImage = null; showImage(null); });
+  $('#image-remove').addEventListener('click', function () {
+    imageCheck++;
+    state.imageBusy = false;
+    releasePreview();
+    state.pendingImage = null;
+    showImage(null);
+    setImageStatus('');
+    clearImageError();
+  });
   function releasePreview() {
     if (state.pendingImage && state.pendingImage.url) URL.revokeObjectURL(state.pendingImage.url);
   }
@@ -760,49 +894,234 @@
   });
 
   async function acceptImage(file) {
-    var errorEl = $('[data-error-for="image"]', productForm);
-    errorEl.hidden = true;
-    var problem = IMAGE_TYPES.indexOf(file.type) === -1 ? 'Choose a JPG, PNG or WebP image.'
-      : file.size > MAX_IMAGE_BYTES ? 'This photo is larger than 5 MB.' : null;
-    if (problem) {
-      showErrors(productForm, { image: problem });
-      return;
-    }
+    var token = ++imageCheck;
+    clearImageError();
+    state.imageBusy = true;
+    imageDrop.classList.add('is-busy');
+    setImageStatus('Checking and optimising photo…', true);
     try {
-      var blob = await compressImage(file, 1600, 0.85);
+      var prepared = await prepareImage(file);
+      if (token !== imageCheck) return;
       releasePreview();
-      state.pendingImage = { blob: blob, url: URL.createObjectURL(blob) };
+      state.pendingImage = { blob: prepared.blob, url: URL.createObjectURL(prepared.blob) };
       showImage(state.pendingImage.url);
-    } catch (e) {
-      showErrors(productForm, { image: 'This image could not be read. Try another file.' });
+      setImageStatus('Photo ready: ' + prepared.width + ' x ' + prepared.height + ', ' + formatBytes(prepared.blob.size), false);
+    } catch (err) {
+      if (token !== imageCheck) return;
+      setImageStatus('');
+      showErrors(productForm, { image: (err && err.message) || 'This photo could not be read. Choose another JPG, PNG or WebP image.' });
+    } finally {
+      if (token === imageCheck) {
+        state.imageBusy = false;
+        imageDrop.classList.remove('is-busy');
+      }
     }
   }
 
-  // Resize to fit `maxSide` and re-encode as JPEG so uploads stay small on mobile data.
-  function compressImage(file, maxSide, quality) {
-    return new Promise(function (resolve, reject) {
-      var url = URL.createObjectURL(file);
+  // Check the real file signature rather than trusting the name or declared type.
+  function sniffImage(bytes) {
+    if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
+        bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return 'image/png';
+    if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg';
+    if (bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
+        bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50) return 'image/webp';
+    return null;
+  }
+
+  function readU32BE(bytes, i) {
+    return ((bytes[i] << 24) | (bytes[i + 1] << 16) | (bytes[i + 2] << 8) | bytes[i + 3]) >>> 0;
+  }
+  function readU32LE(bytes, i) {
+    return (bytes[i] | (bytes[i + 1] << 8) | (bytes[i + 2] << 16) | (bytes[i + 3] << 24)) >>> 0;
+  }
+
+  function jpegDimensions(bytes) {
+    var i = 2;
+    while (i < bytes.length) {
+      if (bytes[i] !== 0xff) return null;
+      while (i < bytes.length && bytes[i] === 0xff) i++;
+      if (i >= bytes.length) return null;
+      var marker = bytes[i++];
+      if (marker === 0xd8 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7)) continue;
+      if (marker === 0xd9 || marker === 0xda) return null;
+      if (i + 2 > bytes.length) return null;
+      var len = (bytes[i] << 8) | bytes[i + 1];
+      if (len < 2 || i + len > bytes.length) return null;
+      if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+        if (i + 7 > bytes.length) return null;
+        var height = (bytes[i + 3] << 8) | bytes[i + 4];
+        var width = (bytes[i + 5] << 8) | bytes[i + 6];
+        return width && height ? { width: width, height: height } : null;
+      }
+      i += len;
+    }
+    return null;
+  }
+
+  function webpDimensions(bytes) {
+    var offset = 12;
+    var width = 0;
+    var height = 0;
+    var chunks = 0;
+    while (offset + 8 <= bytes.length && ++chunks <= 16) {
+      var type = String.fromCharCode(bytes[offset], bytes[offset + 1], bytes[offset + 2], bytes[offset + 3]);
+      var size = readU32LE(bytes, offset + 4);
+      var data = offset + 8;
+      if (data + size > bytes.length) return null;
+      if (type === 'VP8X' && size >= 10) {
+        width = 1 + (bytes[data + 4] | (bytes[data + 5] << 8) | (bytes[data + 6] << 16));
+        height = 1 + (bytes[data + 7] | (bytes[data + 8] << 8) | (bytes[data + 9] << 16));
+      } else if (type === 'VP8 ' && size >= 10) {
+        if (bytes[data + 3] !== 0x9d || bytes[data + 4] !== 0x01 || bytes[data + 5] !== 0x2a) return null;
+        var w8 = (bytes[data + 6] | (bytes[data + 7] << 8)) & 0x3fff;
+        var h8 = (bytes[data + 8] | (bytes[data + 9] << 8)) & 0x3fff;
+        if (!w8 || !h8 || (width && (width !== w8 || height !== h8))) return null;
+        return { width: w8, height: h8 };
+      } else if (type === 'VP8L' && size >= 5) {
+        if (bytes[data] !== 0x2f) return null;
+        var bits = readU32LE(bytes, data + 1);
+        var wl = (bits & 0x3fff) + 1;
+        var hl = ((bits >>> 14) & 0x3fff) + 1;
+        if (width && (width !== wl || height !== hl)) return null;
+        return { width: wl, height: hl };
+      }
+      offset = data + size + (size & 1);
+    }
+    return null;
+  }
+
+  function imageDimensions(bytes, kind) {
+    if (kind === 'image/png') {
+      if (bytes.length < 24 || bytes[12] !== 0x49 || bytes[13] !== 0x48 || bytes[14] !== 0x44 || bytes[15] !== 0x52) return null;
+      var width = readU32BE(bytes, 16);
+      var height = readU32BE(bytes, 20);
+      return width && height ? { width: width, height: height } : null;
+    }
+    if (kind === 'image/jpeg') return jpegDimensions(bytes);
+    if (kind === 'image/webp') return webpDimensions(bytes);
+    return null;
+  }
+
+  async function decodeImage(blob) {
+    if (typeof createImageBitmap === 'function') {
+      try {
+        var bitmap = await createImageBitmap(blob);
+        if (bitmap.width && bitmap.height) return bitmap;
+        if (bitmap.close) bitmap.close();
+      } catch (e) { /* fall back to an image element below */ }
+    }
+    return await new Promise(function (resolve, reject) {
+      var url = URL.createObjectURL(blob);
       var img = new Image();
       img.onload = function () {
-        var scale = Math.min(1, maxSide / Math.max(img.width, img.height));
-        var canvas = document.createElement('canvas');
-        canvas.width = Math.round(img.width * scale);
-        canvas.height = Math.round(img.height * scale);
-        var ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#FFFFFF';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
         URL.revokeObjectURL(url);
-        canvas.toBlob(function (blob) { blob ? resolve(blob) : reject(new Error('encode')); }, 'image/jpeg', quality);
+        if (img.naturalWidth && img.naturalHeight) resolve(img);
+        else reject(new Error('decode'));
       };
       img.onerror = function () { URL.revokeObjectURL(url); reject(new Error('decode')); };
       img.src = url;
     });
   }
 
+  async function makeJpeg(source, width, height, quality) {
+    if (typeof OffscreenCanvas !== 'undefined') {
+      try {
+        var off = new OffscreenCanvas(width, height);
+        var offCtx = off.getContext('2d');
+        if (offCtx) {
+          offCtx.fillStyle = '#FFFFFF';
+          offCtx.fillRect(0, 0, width, height);
+          offCtx.drawImage(source, 0, 0, width, height);
+          var offBlob = await off.convertToBlob({ type: 'image/jpeg', quality: quality });
+          if (offBlob && offBlob.type === 'image/jpeg') return offBlob;
+        }
+      } catch (e) { /* fall back to a regular canvas below */ }
+    }
+    return await new Promise(function (resolve, reject) {
+      var canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      var ctx = canvas.getContext('2d');
+      if (!ctx) { reject(new Error('canvas')); return; }
+      ctx.fillStyle = '#FFFFFF';
+      ctx.fillRect(0, 0, width, height);
+      ctx.drawImage(source, 0, 0, width, height);
+      canvas.toBlob(function (blob) {
+        if (blob && blob.type === 'image/jpeg') resolve(blob);
+        else reject(new Error('encode'));
+      }, 'image/jpeg', quality);
+    });
+  }
+
+  // Shrink to fit 1600px and re-encode as JPEG, stepping quality and size down until the result
+  // stays under the server's database photo limit.
+  async function compressImage(source, width, height) {
+    var scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(width, height));
+    var outW = Math.max(1, Math.round(width * scale));
+    var outH = Math.max(1, Math.round(height * scale));
+    var qualities = [0.86, 0.76, 0.66, 0.54, 0.42];
+    for (var round = 0; round < 6; round++) {
+      for (var q = 0; q < qualities.length; q++) {
+        var blob;
+        try {
+          blob = await makeJpeg(source, outW, outH, qualities[q]);
+        } catch (e) {
+          throw new Error('This photo could not be prepared for upload. Try another JPG, PNG or WebP photo.');
+        }
+        if (blob.size <= MAX_UPLOAD_BYTES) return { blob: blob, width: outW, height: outH };
+      }
+      if (Math.max(outW, outH) <= 480) break;
+      outW = Math.max(1, Math.round(outW * 0.8));
+      outH = Math.max(1, Math.round(outH * 0.8));
+    }
+    throw new Error('This photo is still too large after optimisation. Try a smaller or simpler photo.');
+  }
+
+  async function prepareImage(file) {
+    if (!file || !file.size) throw new Error('This file is empty. Choose a photo.');
+    if (file.size > MAX_IMAGE_BYTES) throw new Error('This photo is larger than 5 MB. Choose a smaller photo.');
+    var buffer;
+    try {
+      buffer = await file.arrayBuffer();
+    } catch (e) {
+      throw new Error('This file could not be read. Choose another photo.');
+    }
+    var bytes = new Uint8Array(buffer);
+    var kind = sniffImage(bytes);
+    if (!kind) throw new Error('Choose a real JPG, PNG or WebP image. Renamed files are not accepted.');
+    var header = imageDimensions(bytes, kind);
+    if (!header) throw new Error('This image file is damaged or incomplete. Choose another JPG, PNG or WebP photo.');
+    if (header.width * header.height > MAX_IMAGE_PIXELS) {
+      throw new Error('This photo has too many pixels. Use a photo up to 25 megapixels.');
+    }
+    var typed = new Blob([buffer], { type: kind });
+    var source;
+    try {
+      source = await decodeImage(typed);
+    } catch (e) {
+      throw new Error('This photo could not be opened. Choose another JPG, PNG or WebP photo.');
+    }
+    try {
+      var width = source.width || source.naturalWidth;
+      var height = source.height || source.naturalHeight;
+      if (!width || !height) throw new Error('This photo could not be opened. Choose another JPG, PNG or WebP photo.');
+      if (width * height > MAX_IMAGE_PIXELS) {
+        throw new Error('This photo has too many pixels. Use a photo up to 25 megapixels.');
+      }
+      var result = await compressImage(source, width, height);
+      return { blob: result.blob, width: result.width, height: result.height };
+    } finally {
+      if (source && source.close) source.close();
+    }
+  }
+
   productForm.addEventListener('submit', async function (e) {
     e.preventDefault();
     clearErrors(productForm);
+    if (state.imageBusy) {
+      showErrors(productForm, { image: 'Wait for the photo check to finish, then save again.' });
+      return;
+    }
     var errors = {
       name: rules.productName(productInputs.name.value),
       price: rules.price(productInputs.price.value),
@@ -817,7 +1136,7 @@
     var button = $('#product-save');
     setBusy(button, true, 'Saving…');
     try {
-      await api.saveProduct({
+      var saved = await api.saveProduct({
         id: id || null,
         name: productInputs.name.value,
         price: Math.round(Number(productInputs.price.value) * 100) / 100,
@@ -828,12 +1147,21 @@
         imageBlob: state.pendingImage ? state.pendingImage.blob : null,
         removeImage: state.pendingImage === null && Boolean(existing && existing.image),
       });
-      state.products = await api.listProducts();
+      state.products = upsert(state.products, saved);
+      releasePreview();
+      state.pendingImage = undefined;
       productModal.hide();
       render();
       notify(id ? 'Product updated' : 'Product added');
     } catch (err) {
-      handleError(err);
+      if (err && err.fields) {
+        // The form uses "price" while the server reports "priceCents".
+        var mapped = {};
+        Object.keys(err.fields).forEach(function (k) { mapped[k === 'priceCents' ? 'price' : k] = err.fields[k]; });
+        if (!showFieldErrors(productForm, mapped, productInputs)) handleError(err);
+      } else {
+        handleError(err);
+      }
     } finally {
       setBusy(button, false);
     }
@@ -841,7 +1169,8 @@
 
   // ---------- users ----------
 
-  $('#user-search').addEventListener('input', function () { state.userQuery = this.value; renderUsers(); });
+  var renderUsersSoon = debounce(renderUsers, 120);
+  $('#user-search').addEventListener('input', function () { state.userQuery = this.value; renderUsersSoon(); });
   $('#user-role-filter').addEventListener('click', function (e) {
     var btn = e.target.closest('[data-role]');
     if (!btn) return;
@@ -971,13 +1300,12 @@
     var button = $('#user-save');
     setBusy(button, true, id ? 'Saving…' : 'Creating…');
     try {
-      if (id) {
-        await api.updateUser(id, { name: userInputs.name.value, role: userInputs.role.value, status: userInputs.status.value });
-      } else {
-        await api.createUser({ name: userInputs.name.value, email: userInputs.email.value, role: userInputs.role.value, password: userInputs.password.value });
-      }
-      state.users = await api.listUsers();
+      var saved = id
+        ? await api.updateUser(id, { name: userInputs.name.value, role: userInputs.role.value, status: userInputs.status.value })
+        : await api.createUser({ name: userInputs.name.value, email: userInputs.email.value, role: userInputs.role.value, password: userInputs.password.value });
+      state.users = upsert(state.users, saved);
       var session = api.getSession();
+      if (session && session.id === saved.id) { session.name = saved.name; session.role = saved.role; }
       if (session) $$('[data-admin-name]').forEach(function (el) { el.textContent = session.name; });
       userModal.hide();
       render();
@@ -1007,8 +1335,8 @@
       if (action === 'approve-payment') {
         setBusy(target, true, 'Approving…');
         try {
-          await api.approvePayment(id);
-          state.orders = await api.listOrders();
+          var approved = await api.approvePayment(id);
+          state.orders = upsert(state.orders, approved);
           render();
           renderOrderSheet();
           orderModalEl.focus();
@@ -1028,6 +1356,10 @@
       if (action === 'cancel-order') {
         var toCancel = state.orders.find(function (o) { return o.id === id; });
         if (!toCancel) return;
+        if (!(toCancel.status === 'placed' && toCancel.paymentStatus === 'pending_verification')) {
+          notify('Cancel is only available while the EcoCash screenshot awaits approval and the order is still placed.');
+          return;
+        }
         var okC = await confirmDestructive('Cancel order ' + toCancel.orderNumber + '?', 'The customer will see that their order was cancelled. You can\'t undo this action.', 'Cancel Order', 'Keep Order');
         if (okC) await changeOrderStatus(id, 'cancelled', null);
       }
@@ -1046,7 +1378,7 @@
         var okCat = await confirmDestructive('Delete "' + cat.name + '"?', 'This category will be removed from the shop. You can\'t undo this action.', 'Delete');
         if (!okCat) return;
         await api.deleteCategory(cat.id);
-        await api.loadCategories();
+        api.categories = api.categories.filter(function (c) { return c.id !== cat.id; });
         if (state.productCategory === cat.id) state.productCategory = 'all';
         fillCategorySelects();
         renderCategoryList();
@@ -1057,8 +1389,8 @@
       if (action === 'edit-user' && user) openUser(user);
 
       if (action === 'toggle-product' && product) {
-        await api.saveProduct(Object.assign({}, product, { visible: !product.visible }));
-        state.products = await api.listProducts();
+        var toggled = await api.saveProduct(Object.assign({}, product, { visible: !product.visible }));
+        state.products = upsert(state.products, toggled);
         render();
         notify(product.visible ? 'Hidden from the app' : 'Now showing in the app');
       }
@@ -1067,14 +1399,14 @@
         var okP = await confirmDestructive('Delete "' + product.name + '"?', 'This product will be removed from the app. You can\'t undo this action.', 'Delete');
         if (!okP) return;
         await api.deleteProduct(product.id);
-        state.products = await api.listProducts();
+        state.products = state.products.filter(function (p) { return p.id !== product.id; });
         render();
         notify('Product deleted');
       }
 
       if (action === 'suspend-user' && user) {
-        await api.updateUser(user.id, { name: user.name, role: user.role, status: user.status === 'active' ? 'suspended' : 'active' });
-        state.users = await api.listUsers();
+        var changed = await api.updateUser(user.id, { name: user.name, role: user.role, status: user.status === 'active' ? 'suspended' : 'active' });
+        state.users = upsert(state.users, changed);
         render();
         notify(user.status === 'active' ? user.name + ' is suspended' : user.name + ' is active again');
       }
@@ -1083,7 +1415,7 @@
         var okU = await confirmDestructive('Delete ' + user.name + '?', 'Their account, profile and saved details will be permanently deleted. You can\'t undo this action.', 'Delete');
         if (!okU) return;
         await api.deleteUser(user.id);
-        state.users = await api.listUsers();
+        state.users = state.users.filter(function (u) { return u.id !== user.id; });
         render();
         notify('User deleted');
       }

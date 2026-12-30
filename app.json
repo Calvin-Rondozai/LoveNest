@@ -11,6 +11,7 @@
     },
     "android": {
       "package": "com.lovenest.gifts",
+      "versionCode": 3,
       "adaptiveIcon": {
         "backgroundColor": "#FFF7F7",
         "foregroundImage": "./assets/android-icon-foreground.png",

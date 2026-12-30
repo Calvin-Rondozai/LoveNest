@@ -4,7 +4,7 @@ import { requireUser } from '../middleware/auth.js';
 import { rateLimit } from '../lib/rate-limit.js';
 import { badRequest } from '../lib/errors.js';
 import { LIMITS, parseBody, phoneNumber, text } from '../lib/validation.js';
-import { detectImageType, ImageTooLargeError, isAllowedImageType, MAX_IMAGE_BYTES } from '../lib/storage.js';
+import { ImageTooLargeError, InvalidImageError, MAX_IMAGE_BYTES } from '../lib/storage.js';
 import { createOrder, customerCancel, listOrders, loadOrder, submitPaymentProof } from '../services/orders.js';
 import type { AppEnv } from '../app.js';
 
@@ -42,8 +42,12 @@ async function screenshotBytes(c: { req: { header: (n: string) => string | undef
     throw badRequest('Attach a screenshot in the "image" field.');
   }
   const raw = typeof body === 'object' && body && 'image' in body && typeof body.image === 'string' ? body.image : '';
-  const b64 = raw.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '');
-  if (!b64) throw badRequest('Attach a screenshot in the "image" field.');
+  const b64 = raw.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, '').replace(/\s+/g, '');
+  if (!b64 || !/^[A-Za-z0-9+/]+={0,2}$/.test(b64) || b64.length % 4 !== 0) {
+    throw badRequest('Attach a screenshot in the "image" field.');
+  }
+  const padding = b64.endsWith('==') ? 2 : b64.endsWith('=') ? 1 : 0;
+  if ((b64.length / 4) * 3 - padding > MAX_IMAGE_BYTES) throw badRequest('Use a screenshot smaller than 5 MB.');
   const buf = Buffer.from(b64, 'base64');
   if (!buf.byteLength || buf.byteLength > MAX_IMAGE_BYTES) throw badRequest('Use a screenshot smaller than 5 MB.');
   return new Uint8Array(buf);
@@ -74,12 +78,11 @@ export const orderRoutes = new Hono<AppEnv>()
   })
   .post('/:id/proof', rateLimit('payment-proof', { max: 8, windowMs: 15 * 60_000 }), async (c) => {
     const bytes = await screenshotBytes(c);
-    const type = detectImageType(bytes);
-    if (!type || !isAllowedImageType(type)) throw badRequest('Choose a JPG, PNG or WebP screenshot.');
     try {
-      const order = await submitPaymentProof(c.req.param('id'), c.get('user')!.id, bytes, type);
+      const order = await submitPaymentProof(c.req.param('id'), c.get('user')!.id, bytes);
       return c.json({ order });
     } catch (e) {
+      if (e instanceof InvalidImageError) throw badRequest('Choose a real JPG, PNG or WebP screenshot.');
       if (e instanceof ImageTooLargeError) throw badRequest(e.message);
       throw e;
     }

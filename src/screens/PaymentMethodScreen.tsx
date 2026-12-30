@@ -14,12 +14,14 @@ import { useOrders } from '../store/orders';
 import { useToast } from '../store/toast';
 import { ApiRequestError } from '../lib/api';
 import { deliveryFeeFor } from '../utils/deliveryFee';
-import { formatMerchant, openEcoCashUssd } from '../utils/ecocash';
+import { formatMerchant, openEcoCashUssd, ussdCode } from '../utils/ecocash';
 import { useTheme } from '../context/ThemeContext';
-import { font, radii, spacing, primary } from '../theme';
+import { font, radii, spacing } from '../theme';
 import { RootStackParamList } from '../navigation/types';
 
-/** Step 4: send EcoCash, then upload the confirmation screenshot. */
+const MAX_WIDTH = 640;
+
+/** Step 4: place the order, open the EcoCash dialer, then upload the screenshot. */
 export const PaymentMethodScreen = () => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const { colors } = useTheme();
@@ -92,70 +94,177 @@ export const PaymentMethodScreen = () => {
   };
 
   const amount = `US$${total.toFixed(2)}`;
+  const code = merchant ? ussdCode(merchant, Math.round(total * 100)) : null;
 
   return (
-    <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]} edges={['top']}>
-      <CheckoutHeader title="Payment" step={4} />
-      <KeyboardSafe>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          <Text style={[styles.section, { color: colors.text }]}>Pay with EcoCash</Text>
-          <View style={[styles.row, { borderColor: primary, backgroundColor: colors.surfaceAlt }]}>
-            <Icon name="phone-portrait-outline" color={colors.text} size={22} />
-            <View style={styles.info}>
-              <Text style={[styles.label, { color: colors.text }]}>Send money</Text>
-              <Text style={[styles.sublabel, { color: colors.textMuted }]}>EcoCash will open so you can enter your PIN</Text>
+    <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]} edges={['top', 'bottom']}>
+      <View style={styles.inner}>
+        <CheckoutHeader title="Payment" step={4} />
+        <KeyboardSafe>
+          <ScrollView
+            contentContainerStyle={styles.body}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={[styles.heroCard, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.eyebrow, { color: colors.textMuted }]}>Amount to send</Text>
+              <Text style={[styles.amount, { color: colors.text }]}>{amount}</Text>
+              <View style={[styles.divider, { backgroundColor: colors.border }]} />
+              <View style={styles.detailRow}>
+                <Text style={[styles.detailLabel, { color: colors.textMuted }]}>EcoCash number</Text>
+                <Text style={[styles.detailValue, { color: colors.text }]}>
+                  {merchant ? formatMerchant(merchant) : 'Loading…'}
+                </Text>
+              </View>
+              {code ? (
+                <>
+                  <View style={[styles.divider, { backgroundColor: colors.border }]} />
+                  <View style={styles.codeBlock}>
+                    <Text style={[styles.detailLabel, { color: colors.textMuted }]}>USSD code</Text>
+                    <Text selectable style={[styles.code, { color: colors.primaryText }]}>
+                      {code}
+                    </Text>
+                  </View>
+                </>
+              ) : null}
             </View>
-          </View>
 
-          <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
-            <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Send to</Text>
-            <Text style={[styles.cardValue, { color: colors.text }]}>{merchant ? formatMerchant(merchant) : 'Loading…'}</Text>
-            <Text style={[styles.cardLabel, { color: colors.textMuted }]}>Amount</Text>
-            <Text style={[styles.cardValue, { color: colors.text }]}>{amount}</Text>
-          </View>
+            <View style={[styles.card, { backgroundColor: colors.surface, borderColor: colors.border }]}>
+              <Text style={[styles.cardTitle, { color: colors.text }]}>How it works</Text>
 
-          <Text style={[styles.note, { color: colors.textMuted }]}>
-            Pay opens EcoCash with this number and amount. After you pay, upload a screenshot of the confirmation. LoveNest never asks for your EcoCash PIN.
-          </Text>
-        </ScrollView>
-        <Button
-          label={placing ? 'Opening EcoCash…' : `Pay ${amount}`}
-          icon="lock-closed-outline"
-          onPress={pay}
-          disabled={placing || items.length === 0}
-          style={styles.button}
-        />
-      </KeyboardSafe>
+              <View style={styles.stepRow}>
+                <View style={[styles.stepNumber, { backgroundColor: colors.primarySoft }]}>
+                  <Text style={[styles.stepNumberText, { color: colors.primaryText }]}>1</Text>
+                </View>
+                <View style={styles.stepBody}>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>Send the money</Text>
+                  <Text style={[styles.stepText, { color: colors.textMuted }]}>
+                    Tap Pay below to place your order and open your phone dialer with the EcoCash code. Follow the
+                    prompts on your phone to send {amount}.
+                  </Text>
+                </View>
+              </View>
+
+              <View style={[styles.stepRow, styles.stepRowLast]}>
+                <View style={[styles.stepNumber, { backgroundColor: colors.primarySoft }]}>
+                  <Text style={[styles.stepNumberText, { color: colors.primaryText }]}>2</Text>
+                </View>
+                <View style={styles.stepBody}>
+                  <Text style={[styles.stepTitle, { color: colors.text }]}>Upload your screenshot</Text>
+                  <Text style={[styles.stepText, { color: colors.textMuted }]}>
+                    After EcoCash confirms the payment, upload the confirmation screenshot on the next screen. The
+                    shop checks it before your order is confirmed.
+                  </Text>
+                </View>
+              </View>
+            </View>
+
+            <View style={[styles.noteCard, { backgroundColor: colors.surfaceAlt, borderColor: colors.border }]}>
+              <Icon name="information-circle-outline" size={18} color={colors.textMuted} />
+              <Text style={[styles.noteText, { color: colors.textMuted }]}>
+                Whole-dollar totals include the amount in the code. If your total has cents, the code opens with the
+                shop number only, so enter the amount in EcoCash. LoveNest never asks for your EcoCash PIN.
+              </Text>
+            </View>
+          </ScrollView>
+          <View style={[styles.footer, { borderTopColor: colors.border, backgroundColor: colors.bg }]}>
+            <Button
+              label={placing ? 'Opening dialer…' : `Pay ${amount}`}
+              icon="call-outline"
+              onPress={pay}
+              disabled={placing || items.length === 0}
+              style={styles.button}
+            />
+          </View>
+        </KeyboardSafe>
+      </View>
     </SafeAreaView>
   );
 };
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  body: { paddingBottom: spacing.lg },
-  section: { fontSize: font.size.sm, fontFamily: font.sansBold, paddingHorizontal: spacing.md, marginBottom: spacing.md },
-  row: {
+  inner: { flex: 1, width: '100%', maxWidth: MAX_WIDTH, alignSelf: 'center' },
+  body: {
+    flexGrow: 1,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.lg,
+    gap: spacing.md,
+  },
+  heroCard: {
+    borderRadius: radii.lg,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+  },
+  eyebrow: {
+    fontSize: font.size.xs,
+    fontFamily: font.sansMedium,
+    textTransform: 'uppercase',
+    letterSpacing: 0.6,
+  },
+  amount: {
+    fontSize: font.size.xxl,
+    fontFamily: font.sansBold,
+    letterSpacing: -0.8,
+    marginTop: 2,
+  },
+  divider: { height: StyleSheet.hairlineWidth, marginVertical: spacing.md },
+  detailRow: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: spacing.md,
-    borderWidth: 1,
-    borderRadius: radii.md,
-    padding: spacing.md,
-    marginHorizontal: spacing.md,
   },
-  info: { flex: 1 },
-  label: { fontSize: font.size.sm, fontFamily: font.sansBold },
-  sublabel: { fontSize: font.size.xs, fontFamily: font.sans },
+  detailLabel: { fontSize: font.size.xs, fontFamily: font.sansMedium },
+  detailValue: { flexShrink: 1, fontSize: font.size.md, fontFamily: font.sansBold, textAlign: 'right' },
+  codeBlock: { gap: spacing.xs },
+  code: {
+    fontSize: font.size.md,
+    fontFamily: font.sansBold,
+    letterSpacing: 0.3,
+  },
   card: {
-    borderWidth: 1,
-    borderRadius: radii.md,
+    borderRadius: radii.lg,
+    borderWidth: StyleSheet.hairlineWidth,
     padding: spacing.md,
-    marginHorizontal: spacing.md,
-    marginTop: spacing.lg,
-    gap: spacing.xs,
   },
-  cardLabel: { fontSize: font.size.xs, fontFamily: font.sansMedium, marginTop: spacing.sm },
-  cardValue: { fontSize: font.size.lg, fontFamily: font.sansBold },
-  note: { fontSize: font.size.xs, fontFamily: font.sans, textAlign: 'center', marginTop: spacing.md, paddingHorizontal: spacing.lg, lineHeight: 18 },
-  button: { marginHorizontal: spacing.md, marginBottom: spacing.md },
+  cardTitle: {
+    fontSize: font.size.sm,
+    fontFamily: font.sansBold,
+    marginBottom: spacing.md,
+  },
+  stepRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.md,
+    marginBottom: spacing.md,
+  },
+  stepRowLast: { marginBottom: 0 },
+  stepNumber: {
+    width: 30,
+    height: 30,
+    borderRadius: radii.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepNumberText: { fontSize: font.size.sm, fontFamily: font.sansBold },
+  stepBody: { flex: 1 },
+  stepTitle: { fontSize: font.size.sm, fontFamily: font.sansBold, marginBottom: 2 },
+  stepText: { fontSize: font.size.xs, fontFamily: font.sans, lineHeight: 19 },
+  noteCard: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    borderRadius: radii.md,
+    borderWidth: StyleSheet.hairlineWidth,
+    padding: spacing.md,
+  },
+  noteText: { flex: 1, fontSize: font.size.xs, fontFamily: font.sans, lineHeight: 19 },
+  footer: {
+    borderTopWidth: StyleSheet.hairlineWidth,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.md,
+    paddingBottom: spacing.md,
+  },
+  button: { width: '100%' },
 });

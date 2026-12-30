@@ -16,36 +16,38 @@ Built by Calvin Rondozai.
 ## Features
 
 **Shopping**
-- Home dashboard with a search bar, a hero banner and category shortcuts. Search and **Shop Now** open the market.
-- Market (Categories tab) with an **All** view by default, category filters, and search across product names, descriptions and categories.
-- Product details, cart, and a 4-step checkout: **Cart → Delivery → Confirm → Payment**. Delivery is Mutare only; recipient name and phone are pre-filled from the account and can be edited on Confirm. Payment is EcoCash: the app opens send-money USSD, then you upload a confirmation screenshot. Delivery fee is US$5 under US$50 subtotal, US$10 at US$50+.
-- **Order tracking**: My Orders shows each order's status and a progress bar; Order Details shows a step-by-step timeline (Order placed, Confirmed, Being prepared, Out for delivery, Delivered, or Cancelled), notes from the shop, items, delivery details and payment status. After you upload a screenshot the order shows Payment pending verification until an admin confirms the money arrived. Status changes arrive as in-app notifications. Pull down to refresh.
+- Home dashboard with a branded logo and wordmark header, a notification button in the app bar, an always-visible pill-shaped search bar with no leading icon, a brightened themed promotional carousel with script badges, auto-scroll and indicators, **Shop by Occasion** shortcuts and a **Latest Gifts** list with stock counts. Search and **Shop Now** open the market.
+- Market (Categories tab) with an **All** view by default, icon-free pill category filters (a left rail on wider screens), a responsive 2 to 5 column grid with larger product cards, brand-coloured prices and colour-coded remaining stock pills (green in stock, amber low stock, red sold out), app bar search that morphs open, and search across product names, descriptions and categories.
+- Product details, cart, and a 4-step checkout: **Cart → Delivery → Confirm → Payment**. Delivery is Mutare only; recipient name and phone are pre-filled from the account and can be edited on Confirm. Payment is EcoCash: the payment screen explains the real flow (tap Pay, the phone dialer opens with the EcoCash USSD code, follow the prompts, then upload your screenshot). Whole-dollar totals include the amount in the code, while totals with cents open with the shop number only. Choose a screenshot in the upload card and tap **Upload the confirmation screenshot**. Delivery fee is US$5 under US$50 subtotal, US$10 at US$50+.
+- **Order tracking**: My Orders shows each order's status and a colour-coded progress bar; Order Details shows a colour-coded step-by-step timeline (Order placed, Confirmed, Being prepared, Out for delivery, Delivered, or Cancelled), notes from the shop and items. The summary card holds the order status, payment method, colour-coded payment status and delivery details, with no duplicate Payment card. The Cancel Order button is available only while the order is placed and the EcoCash screenshot is awaiting approval; after the admin approves the EcoCash payment the order can no longer be cancelled in the app, so contact the shop on WhatsApp to stop it. After you upload a screenshot the order shows Payment pending verification until an admin confirms the money arrived; **Check status** refreshes the order and opens My Orders. Status changes arrive as in-app notifications. Pull down to refresh.
 
 **Accounts**
 - Email/password sign-up and login. Sign-up collects name, email, phone, password and a **security question**, then opens Login. After the first sign-in, the app stays signed in until you log out, delete the app, or delete the account. New users land on Create Account; Login is shown after logout.
 - Forgot password uses the **security question** chosen at sign-up. Older accounts without a question contact LoveNest on WhatsApp.
 - Signing up requires accepting the Terms and Privacy Policy and confirming age 18+. The accepted version is recorded.
-- Profile: **Edit My Details** (name and phone) and **Change Password**.
-- In-app **Delete Account**, as Google Play requires.
+- Profile: **Edit My Details** (name and phone), **Change Password**, a Light/Dark pill toggle, **Contact Support** and in-app **Delete Account** (as Google Play requires). Row icons and destructive actions are red, Log Out is red, and Contact Support uses normal text with a green WhatsApp icon.
+- Product details show the full product photo without cropping, a brand-coloured price and a colour-coded remaining-stock pill.
 
 **Security**
 - Shared form validation (`src/utils/validation.ts`) for email, names, passwords (8+ characters, a letter and a number), addresses and phone numbers.
 - Client-side rate limiting (`src/utils/rateLimit.ts`) on login, sign-up, reset-code requests, code entry and order placement, with lockouts that double each time and a live countdown. Network failures never count as failed attempts.
 - Phone numbers can be typed locally (`0771 234 567`) or internationally (`+263…`) and are always stored in full international form (`+263771234567`).
+- Upload validation: every product photo and EcoCash screenshot is checked on the server as a real JPEG, PNG or WebP picture, up to 5 MB and 25 megapixels. Validation checks file signatures, container and marker structure, PNG CRCs, decoded pixel data and dimensions, rejects unknown critical chunks, truncated files, renamed scripts and trailing hidden payloads, and strips PNG metadata before storage. The stored content type and bytes come from the validator, and API image responses add `nosniff` and a sandboxed content security policy.
 
 **Engagement and support**
 - 3-page onboarding shown on first launch.
-- In-app notification centre (bell on Home) with an unread badge, mark-as-read, and links to orders or the market.
+- In-app notification centre (bell on Home) with an unread badge, mark-as-read, order updates, a new-arrival alert whenever newly uploaded products are synced (on launch, foreground or a one-minute refresh while active), and links to orders, products or the market.
 - One-tap WhatsApp chat with the shop, with a pre-filled message.
-- Light and dark mode.
+- Light and dark mode with Apple-inspired semantic colours: system backgrounds, layered surfaces, balanced greys, accessible text and status colours, and a restrained LoveNest red accent. Every screen adapts to both themes and to small and large displays.
 
 **Admin dashboard** (`admin/`)
-- Separate web dashboard in HTML, CSS, JavaScript and Bootstrap 5, designed to Apple's Human Interface Guidelines.
+- Separate web dashboard in HTML, CSS, JavaScript and Bootstrap 5, designed to Apple's Human Interface Guidelines. It has a modern white theme with light, dark and system appearance modes; the choice is saved in the browser and can be switched from the toolbar or the sign-in screen.
 - **Overview**: open orders, customers, new sign-ups and products, an "Orders to handle" list (oldest first), recent sign-ups and products.
-- **Orders**: search by order number, customer or recipient; filter To verify, Active, Delivered, Cancelled or All. To verify shows EcoCash screenshots waiting for approval. Open an order to see the customer, recipient (tap to call), items, payment screenshot and full history, then approve payment, move it to the next step with an optional message, or cancel it. Orders only move forward one step at a time; delivered and cancelled orders are locked. Cancelled paid orders are flagged "Refund due".
-- **Products**: search, filter by category, add and edit with photo upload (images are resized and compressed in the browser), hide or show in the app, delete. Add or delete shop categories (a category can be deleted only when it has no products).
+- **Orders**: search by order number, customer or recipient; filter To verify, Active, Delivered, Cancelled or All. To verify shows EcoCash screenshots waiting for approval. Open an order to see the customer, recipient (tap to call), items, payment screenshot and full history, then approve payment, move it to the next step with an optional message, or cancel it only while the EcoCash screenshot is awaiting approval and the order is still placed. Orders only move forward one step at a time; delivered and cancelled orders are locked. Cancelled paid orders are flagged "Refund due".
+- **Products**: search, filter by category, add and edit with photo upload (JPG, PNG or WebP only: real file signatures are checked, images are decoded and their dimensions are verified, then they are resized and re-encoded to stay under the server's 2 MB limit), hide or show in the app, delete. A product is saved with its photo in a single request. Add or delete shop categories (a category can be deleted only when it has no products).
 - **Users**: search, filter by role, create (with a generated temporary password), edit name, role and status, suspend or reactivate, delete. You can't delete or demote yourself or the last admin.
-- Sidebar on wide screens and a floating tab bar on phones; follows light and dark mode; 44pt tap targets; confirmation only for deletes that can't be undone.
+- Sidebar on wide screens and a floating tab bar on phones; follows the light, dark or system mode; 44pt tap targets; confirmation only for deletes that can't be undone.
+- Search inputs are debounced, and list updates after a mutation come from the response instead of refetching every list. The server compresses text responses and sends versioned admin assets with long-lived immutable cache headers; HTML always revalidates.
 
 **Legal**
 - Privacy Policy, Terms of Use and Returns & Refunds Policy in the app (Profile → Legal & Account) and as generated public web pages.
@@ -96,7 +98,7 @@ The debug APK is written to `android/app/build/outputs/apk/debug/app-debug.apk`.
 
 - **Sign-up**: create an account, then sign in on the Login screen.
 - **Password reset**: Forgot password, enter your email, answer the security question you chose at sign-up, then set a new password.
-- **Mobile money**: Pay opens EcoCash USSD (`*153*1*1*` plus the shop number and amount). Upload a screenshot of the confirmation. In the admin dashboard, **To verify** lists those orders so you can approve payment.
+- **Mobile money**: Pay opens EcoCash USSD (`*153*1*1*` plus the shop number; whole-dollar totals add the amount without decimals, while totals with cents open with the shop number only). Choose the confirmation screenshot in the upload card and tap **Upload the confirmation screenshot**. In the admin dashboard, **To verify** lists those orders so you can approve payment.
 - **Onboarding again**: clear the app's storage, or reinstall.
 
 ## Scripts
@@ -117,14 +119,14 @@ src/
   screens/                  Home, Categories (market), Cart, checkout, Orders, Profile, Notifications, Onboarding
     auth/                   Login, Sign up, Forgot password, Security question, Reset password
     legal/                  Legal document viewer, Delete account
-  components/               Shared UI: Button, FormField, SelectField, OtpInput, SearchBar, AuthLayout…
+  components/               Shared UI: Button, FormField, SelectField, OtpInput, SearchBar, ProductCard, PromotionalCarousel, AuthLayout…
   store/                    Zustand stores: auth, cart, checkout, orders, notifications, onboarding, toast
-  utils/                    validation, rateLimit, phone, whatsapp, EcoCash USSD
+  utils/                    validation, rateLimit, phone, whatsapp, stock labels, EcoCash USSD
   legal/content.ts          Single source of truth for the Privacy Policy, Terms and Refund Policy
   data/catalog.ts           Categories and products (static for now)
   data/orderStatus.ts       Order steps shared with admin/js/orderStatus.js and the server
   data/securityQuestions.ts Preset questions chosen at sign-up for password reset
-  theme.ts                  Colours, spacing, radii, fonts
+  theme.ts                  Semantic colour tokens for light and dark mode, spacing, radii, fonts
 scripts/build-legal-site.mjs  Builds legal-site/*.html from the legal content
 server/                     Backend API (Hono, Better Auth, Drizzle, Turso); see server/README.md
 admin/                      Admin dashboard (static site)
@@ -140,12 +142,23 @@ PLAY_STORE.md               Google Play launch checklist and Data safety answers
 
 ## Brand and design
 
+All colours live in `src/theme.ts` as semantic tokens shared by every screen and component.
+
 | Token | Light | Dark |
 |---|---|---|
-| Primary | `#E2233F` | `#E2233F` |
-| Background | `#FFF7F7` | `#0F0A0C` |
-| Surface | `#FFFFFF` | `#1C1417` |
-| Success (OTP, checks) | `#22B573` | `#22B573` |
+| Brand / Primary | `#E2233F` | `#E2233F` |
+| Primary text and icons | `#C01C35` | `#FF8A9A` |
+| Primary soft tint | `#FCEBEE` | `#2A171B` |
+| Background | `#F2F2F7` | `#121214` |
+| Surface | `#FFFFFF` | `#1C1C1E` |
+| Surface alt | `#F7F7FA` | `#242426` |
+| Fill | `#E9E9EF` | `#2C2C2E` |
+| Text | `#1C1C1E` | `#F5F5F7` |
+| Text muted | `#636366` | `#AEAEB2` |
+| Border | `#E5E5EA` | `#333336` |
+| Success | `#1F7A35` | `#30D158` |
+| Warning | `#8A5200` | `#FFB340` |
+| Danger / destructive | `#C93400` | `#FF9F0A` |
 
 Typography: **Poppins** for UI and **Pacifico** for script accents. The app icon, splash screen and Android adaptive/monochrome icons are all generated from `assets/logo.png`.
 
@@ -193,6 +206,57 @@ The source code is licensed under the [Apache License 2.0](LICENSE).
 The **LoveNest name, logo and brand images are not covered** by that licence and remain all rights reserved. See [`NOTICE`](NOTICE). Forks must use their own branding.
 
 ## Changelog
+
+### 2026-12-30 (admin dashboard modernisation)
+- Admin dashboard: modern white theme with light, dark and system appearance modes, saved in the browser and switchable from the toolbar and the sign-in screen; the theme also updates the theme color and follows the device for system.
+- Admin uploads: product details and photo are sent in one multipart request; the client checks real JPG, PNG or WebP signatures, decodes the file and verifies dimensions, then resizes and re-encodes adaptively so uploads stay under the server 2 MB limit; invalid files show a field error and a status line, and the upload drop is busy while checking.
+- Admin performance: search inputs are debounced, list updates after a mutation come from the response instead of refetching every list, and form uploads use a longer timeout.
+- Server: text responses are compressed with gzip/deflate, versioned admin assets get long-lived immutable cache headers, HTML and legal pages are no-cache, and product create/update accept multipart form data with the image validated before any database write.
+
+### 2026-12-30 (Order Details cleanup and in-app cancel window)
+- Order Details: removed the redundant Payment card. The first summary card now shows the order status, payment method, colour-coded payment status and the delivery details together with the order status, and the separate Delivery To card was removed.
+- The Cancel Order button is back in Order Details, but only while the order is placed and the EcoCash screenshot is awaiting approval. Once the admin approves the EcoCash payment the order can no longer be cancelled in the app; contact the shop on WhatsApp to stop it.
+- Legal: updated the Terms of Use and Returns & Refunds Policy for the in-app cancel window. `PLAY_STORE.md` needs no changes because no data collection or sharing changed.
+
+### 2026-12-30 (payment flow, status colours, label colours and upload validation)
+- Payment screen: rebuilt the payment page around the real EcoCash flow. It now explains that tapping Pay opens the phone dialer with the send-money USSD code, that you follow the prompts on your phone, and then upload the confirmation screenshot. Removed the old wording that said EcoCash would open for entering a PIN inside the app.
+- Payment pending: **Check status** now awaits the server, shows a checking state and status feedback, and opens the **Orders** tab. If the check fails, the error is shown and you stay on the screen to try again.
+- Order tracking: restored distinct colours for every step in the progress bar and timeline (Order placed, Confirmed, Being prepared, Out for delivery, Delivered and Cancelled) and for payment states. Added semantic `orderStatus`, `paymentStatus`, `onStatus`, `warning` and `warningSoft` tokens to `src/theme.ts`.
+- Product labels: product cards and product details now show the price in the brand accent colour and the remaining-items label as a colour-coded pill (green in stock, amber low stock, red sold out), using the shared `src/utils/stock.ts` helper.
+- Upload validation: product photos and EcoCash screenshots are validated on the server as real JPEG, PNG or WebP pictures before storage. Checks cover file signatures, JPEG/PNG/WebP structure, PNG CRCs and decoded pixel data, image dimensions, unknown critical PNG chunks and hidden trailing payloads. PNG metadata chunks are stripped before storage, stored content type and bytes come from the validator, and JSON base64 screenshot uploads must be valid base64 within the 5 MB limit. Added `server/test/storage.test.ts` and API rejection tests.
+- No new data was collected and no order, payment, delivery or refund rules changed, so `src/legal/content.ts`, `legal-site/` and `PLAY_STORE.md` were not updated.
+
+### 2026-12-30 (upload card and EcoCash dialer)
+- Payment pending screen: removed **Cancel Order**, **View My Orders** and **Open EcoCash again**. Replaced the plain preview and separate choose/submit buttons with a dashed upload card that previews the chosen screenshot and a full-width **Upload the confirmation screenshot** button directly below it. **Check status** remains while payment is pending verification.
+- EcoCash dialer: removed decimal amounts from USSD codes. Whole-dollar totals such as $15 open `*153*1*1*<shop number>*15#`; totals with cents such as $4.50 skip the amount and open `*153*1*1*<shop number>#` only.
+- Cancellation is still available from Order Details while payment is pending, so order, payment and refund behaviour is unchanged. No data collection changed, so `src/legal/content.ts`, `legal-site/` and `PLAY_STORE.md` were not updated.
+
+### 2026-12-30 (home search bar, support row and new arrival alerts)
+- Home: search is back as an always-visible pill-shaped bar below the header with no app bar search button and no leading magnifier. The **Latest Gifts** row now keeps the API's newest-first order so freshly uploaded gifts appear first.
+- Profile: **Contact Support** now uses the default text colour with a green WhatsApp icon; all other row icons, Log Out and Delete Account stay red.
+- New product notifications: the catalog store tracks product IDs it has already seen and pushes a **New arrival** in-app notification when a sync finds products uploaded in the admin dashboard. The app refreshes the catalog on launch, on returning to the foreground, and once a minute while signed in and active. Tapping a single new-arrival notification opens that product; a multi-product alert opens the market.
+- Added a semantic `whatsapp` green token to `src/theme.ts`; all colours still live in the theme file.
+- Local in-app notifications only, with no new data collection, permissions or background push service. `src/legal/content.ts`, `legal-site/` and `PLAY_STORE.md` were not changed.
+
+### 2026-12-30 (responsive market, app bar search and profile polish)
+- Home: moved search into an app bar button that morphs the search field open below the header, removed the tinted wells behind occasion icons, brightened the promotional carousel tones in both themes, and switched carousel badges to the Pacifico script accent with bolder titles and buttons.
+- Categories: icon-free pill category buttons, a left-side category rail on wider screens, a responsive grid that shows 2 cards per row on phones and up to 5 on large screens, larger square product photos, app bar search that morphs open, and remaining stock counts on every product card.
+- Product details: larger uncropped product photo with `contain` fit and a remaining-stock pill showing how many items are left.
+- Profile: red icons across the page, red Log Out, Delete Account and Contact Support actions, Contact Support moved into the account list directly before Delete Account, and the selected Light/Dark option again uses the filled pill highlight.
+- All back buttons now use the chevron-back icon instead of the long arrow.
+- UI only. No data, order, payment or account behaviour changed, so `src/legal/content.ts`, `legal-site/` and `PLAY_STORE.md` were not updated.
+
+### 2026-12-30 (Home redesign and semantic theme)
+- Home was audited and redesigned: logo-only header with notification bell, rounded search field, rebuilt promotional carousel with responsive proportions, semantic tones, auto-scroll, accessible indicators and a clear **Shop Now** action, occasion shortcuts, and a horizontal **Latest Gifts** list using real catalog products. Added loading and empty states, a content width cap for large screens, and bottom clearance for the floating tab bar.
+- Replaced the colour setup with Apple-inspired semantic tokens in `src/theme.ts`: system backgrounds, layered surfaces, fills, text hierarchy, borders, brand primary and text tints, success and warning pairs, inverse surfaces, image overlays and promo tones. Light mode uses soft grouped greys; dark mode uses deep charcoal surfaces instead of pure black. Every screen and shared component now consumes the shared tokens with no hard-coded colours outside the theme.
+- Refined UI across all screens and components: pill inputs and buttons, consistent corner radii, card borders and restrained shadows, 44 pt touch targets where space allows, pressed states, clear focus and error colours, accessible text contrast in both themes, safe-area handling, larger-screen content width caps, and fresh navigation theme wiring. The carousel arrow uses a real northeast arrow icon and the promo tones adapt to both themes.
+- The floating bottom tab bar was tightened and narrowed: max width 332 px, 24 px side margins (20 px on compact phones), 2 px row padding, 7 px active pill padding, 21 px icons, 54 px height and a 10 px bottom gap above the safe area. The selected tab still expands only to fit its icon and label while inactive icons stay evenly spaced, all with smooth width and label animations.
+- UI only. No data, order, payment or account behaviour changed, so `src/legal/content.ts`, `legal-site/` and `PLAY_STORE.md` were not updated.
+
+### 2026-12-30 (floating tab bar animation)
+- The floating bottom tab bar now animates the active pill width and label reveal when switching tabs. The selected tab expands to fit its icon and label while the other icons shift smoothly to make room.
+- The active pill stays centred with 24 px side margins (20 px on compact phones) and sits above the bottom safe area. Tab screens now leave enough bottom padding so content is not covered by the bar.
+- UI only. No data, order or payment behaviour changed, so `src/legal/content.ts`, `legal-site/` and `PLAY_STORE.md` were not updated.
 
 ### 2026-10-29 (Play package name)
 - Android package name is `com.lovenest.gifts`. EAS production builds an AAB pointed at the Render API. No legal change.

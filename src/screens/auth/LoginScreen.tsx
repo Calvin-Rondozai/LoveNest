@@ -10,7 +10,7 @@ import { useAuth, AuthError } from '../../store/auth';
 import { useLockout, formatWait } from '../../utils/rateLimit';
 import { emailError, LIMITS, compactErrors } from '../../utils/validation';
 import { useTheme } from '../../context/ThemeContext';
-import { font, spacing, primary, danger } from '../../theme';
+import { font, spacing } from '../../theme';
 import { RootStackParamList } from '../../navigation/types';
 
 type Errors = { email?: string; password?: string; form?: string };
@@ -27,6 +27,7 @@ export const LoginScreen = () => {
   const [password, setPassword] = useState('');
   const [errors, setErrors] = useState<Errors>({});
   const [loading, setLoading] = useState(false);
+  const [loginSuccess, setLoginSuccess] = useState(false);
 
   useEffect(() => {
     if (!signupEmail) return;
@@ -49,6 +50,8 @@ export const LoginScreen = () => {
     setLoading(true);
     try {
       await signIn(email, password);
+      setLoginSuccess(true);
+      setLoading(false);
     } catch (e) {
       handleError(e);
     }
@@ -57,7 +60,20 @@ export const LoginScreen = () => {
   const busy = loading || locked;
 
   return (
-    <AuthLayout title="Welcome Back" subtitle="Sign in to continue sending love.">
+    <AuthLayout title="Welcome Back" footerContent={
+      <View style={[styles.footer, { paddingBottom: spacing.xl }]}>
+        <Text style={[styles.footerText, { color: colors.textMuted }]}>Don't have an account? </Text>
+        <Pressable onPress={() => navigation.navigate('SignUp')} hitSlop={8}>
+          <Text style={[styles.link, { color: colors.primaryText }]}>Create one</Text>
+        </Pressable>
+      </View>
+    } legalContent={
+      <Text style={[styles.legal, { color: colors.textMuted }]}>
+        By continuing you agree to our{' '}
+        <InlineLink label="Terms of Use" onPress={() => navigation.navigate('Legal', { doc: 'terms' })} /> and{' '}
+        <InlineLink label="Privacy Policy" onPress={() => navigation.navigate('Legal', { doc: 'privacy' })} />.
+      </Text>
+    }>
       <FormField
         label="Email"
         icon="mail-outline"
@@ -84,37 +100,32 @@ export const LoginScreen = () => {
       />
 
       <Pressable onPress={() => navigation.navigate('ForgotPassword', { email })} hitSlop={8} style={styles.forgot}>
-        <Text style={styles.link}>Forgot password?</Text>
+        <Text style={[styles.link, { color: colors.primaryText }]}>Forgot password?</Text>
       </Pressable>
 
       {locked ? (
-        <Text style={styles.formError}>Too many sign-in attempts. Try again in {formatWait(remaining)}.</Text>
+        <Text style={[styles.formError, { color: colors.danger }]}>
+          Too many sign-in attempts. Try again in {formatWait(remaining)}.
+        </Text>
       ) : errors.form ? (
-        <Text style={styles.formError}>{errors.form}</Text>
+        <Text style={[styles.formError, { color: colors.danger }]}>{errors.form}</Text>
       ) : null}
 
-      <Button label={loading ? 'Signing in…' : 'Log In'} onPress={submit} disabled={busy} />
-
-      <View style={styles.footer}>
-        <Text style={[styles.footerText, { color: colors.textMuted }]}>Don't have an account? </Text>
-        <Pressable onPress={() => navigation.navigate('SignUp')} hitSlop={8}>
-          <Text style={styles.link}>Create one</Text>
-        </Pressable>
-      </View>
-
-      <Text style={[styles.legal, { color: colors.textMuted }]}>
-        By continuing you agree to our{' '}
-        <InlineLink label="Terms of Use" onPress={() => navigation.navigate('Legal', { doc: 'terms' })} /> and{' '}
-        <InlineLink label="Privacy Policy" onPress={() => navigation.navigate('Legal', { doc: 'privacy' })} />.
-      </Text>
+      <Button
+        label={loading ? 'Signing in…' : 'Log In'}
+        onPress={submit}
+        disabled={busy}
+        success={loginSuccess}
+        successLabel="Welcome"
+      />
     </AuthLayout>
   );
 };
 
 const styles = StyleSheet.create({
   forgot: { alignSelf: 'flex-end', marginTop: -spacing.xs, marginBottom: spacing.lg },
-  link: { color: primary, fontSize: font.size.sm, fontFamily: font.sansSemi },
-  formError: { color: danger, fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
+  link: { fontSize: font.size.sm, fontFamily: font.sansSemi },
+  formError: { fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: spacing.xl },
   footerText: { fontSize: font.size.sm, fontFamily: font.sans },
   legal: { fontSize: font.size.xs, fontFamily: font.sans, textAlign: 'center', marginTop: spacing.lg, lineHeight: 18 },

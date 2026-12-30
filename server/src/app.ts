@@ -2,6 +2,7 @@ import { relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync } from 'node:fs';
 import { Hono } from 'hono';
+import { compress } from 'hono/compress';
 import { cors } from 'hono/cors';
 import { secureHeaders } from 'hono/secure-headers';
 import { bodyLimit } from 'hono/body-limit';
@@ -37,6 +38,9 @@ const LEGAL_DIR = resolve(SERVER_ROOT, '../legal-site');
 export const app = new Hono<AppEnv>();
 
 if (env.NODE_ENV !== 'test') app.use('*', logger());
+// Gzip/deflate JSON, HTML, CSS, JavaScript and SVG responses. Images and fonts that are already
+// compressed are left alone by the default content-type filter.
+app.use('*', compress({ threshold: 1024 }));
 app.use(
   '*',
   secureHeaders({
@@ -59,14 +63,18 @@ app.use(
   }),
 );
 
-// Small JSON bodies everywhere, except photo uploads.
+// Small JSON bodies everywhere, except photo uploads. Product create/update accepts a photo in
+// the same multipart request as the details.
 const PHOTO_UPLOAD = /^\/api\/(admin\/products\/[^/]+\/image|orders\/[^/]+\/proof)$/;
-app.use('/api/*', (c, next) =>
-  bodyLimit({
-    maxSize: PHOTO_UPLOAD.test(c.req.path) ? 6 * 1024 * 1024 : 100 * 1024,
+const PRODUCT_FORM = /^\/api\/admin\/products(?:\/[^/]+)?$/;
+app.use('/api/*', (c, next) => {
+  const isProductForm =
+    PRODUCT_FORM.test(c.req.path) && (c.req.header('content-type') || '').toLowerCase().startsWith('multipart/form-data');
+  return bodyLimit({
+    maxSize: PHOTO_UPLOAD.test(c.req.path) || isProductForm ? 6 * 1024 * 1024 : 100 * 1024,
     onError: (ctx) => ctx.json({ error: { code: 'payload_too_large', message: 'Request body is too large.' } }, 413),
-  })(c, next),
-);
+  })(c, next);
+});
 
 // Better Auth: sign-in, sign-up, codes, sessions, admin user actions.
 app.on(['GET', 'POST'], '/api/auth/*', (c) => auth.handler(applyExpoOrigin(c.req.raw)));
@@ -123,8 +131,11 @@ if (existsSync(ADMIN_DIR)) {
     await next();
     c.header('Content-Security-Policy', ADMIN_CSP);
     const path = c.req.path;
-    const live = path.endsWith('/') || /\.(html|js|css)$/.test(path);
-    c.header('Cache-Control', live ? 'no-cache' : 'public, max-age=3600');
+    const html = path.endsWith('/') || path.endsWith('.html');
+    // Scripts, styles and vendored libraries are referenced with a version query string, so
+    // browsers can keep them for a year; HTML always revalidates.
+    const versioned = path.startsWith('/admin/vendor/') || /\.(css|js)$/.test(path);
+    c.header('Cache-Control', html ? 'no-cache' : versioned ? 'public, max-age=31536000, immutable' : 'public, max-age=86400');
   });
   app.use('/admin/*', serveStatic({ root: fromCwd(ADMIN_DIR), rewriteRequestPath: (p) => p.replace(/^\/admin/, '') }));
 }
@@ -134,6 +145,8 @@ if (existsSync(LEGAL_DIR)) {
   app.use('/legal/*', async (c, next) => {
     await next();
     c.header('Content-Security-Policy', LEGAL_CSP);
+    const html = c.req.path.endsWith('/') || c.req.path.endsWith('.html');
+    c.header('Cache-Control', html ? 'no-cache' : 'public, max-age=3600');
   });
   app.use('/legal/*', serveStatic({ root: fromCwd(LEGAL_DIR), rewriteRequestPath: (p) => p.replace(/^\/legal/, '') }));
 }

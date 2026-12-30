@@ -16,7 +16,7 @@ import { phoneError, isPhoneValid } from '../../utils/phone';
 import { LEGAL_VERSION } from '../../legal/content';
 import { SECURITY_QUESTIONS, type SecurityQuestionId } from '../../data/securityQuestions';
 import { useTheme } from '../../context/ThemeContext';
-import { font, spacing, primary, danger } from '../../theme';
+import { font, spacing } from '../../theme';
 import { RootStackParamList } from '../../navigation/types';
 
 type Errors = {
@@ -177,9 +177,11 @@ export const SignUpScreen = () => {
       </ConsentCheckbox>
 
       {locked ? (
-        <Text style={styles.formError}>Too many sign-up attempts. Try again in {formatWait(remaining)}.</Text>
+        <Text style={[styles.formError, { color: colors.danger }]}>
+          Too many sign-up attempts. Try again in {formatWait(remaining)}.
+        </Text>
       ) : errors.form ? (
-        <Text style={styles.formError}>{errors.form}</Text>
+        <Text style={[styles.formError, { color: colors.danger }]}>{errors.form}</Text>
       ) : null}
 
       <Button
@@ -192,7 +194,7 @@ export const SignUpScreen = () => {
       <View style={styles.footer}>
         <Text style={[styles.footerText, { color: colors.textMuted }]}>Already have an account? </Text>
         <Pressable onPress={() => navigation.navigate('Login')} hitSlop={8}>
-          <Text style={styles.link}>Log in</Text>
+          <Text style={[styles.link, { color: colors.primaryText }]}>Log in</Text>
         </Pressable>
       </View>
     </AuthLayout>
@@ -201,8 +203,8 @@ export const SignUpScreen = () => {
 
 const styles = StyleSheet.create({
   submit: { marginTop: spacing.xs },
-  link: { color: primary, fontSize: font.size.sm, fontFamily: font.sansSemi },
-  formError: { color: danger, fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
+  link: { fontSize: font.size.sm, fontFamily: font.sansSemi },
+  formError: { fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
   footer: { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: spacing.xl },
   footerText: { fontSize: font.size.sm, fontFamily: font.sans },
   sectionHint: { fontSize: font.size.xs, fontFamily: font.sans, marginTop: -spacing.sm, marginBottom: spacing.md },

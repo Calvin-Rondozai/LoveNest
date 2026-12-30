@@ -1,9 +1,13 @@
 import { Linking } from 'react-native';
 
-/** EcoCash send-money USSD: *153*1*1*MERCHANT*AMOUNT# */
+/**
+ * EcoCash send-money USSD. Whole-dollar totals are included without decimals, for example
+ * *153*1*1*0771234567*15#. Totals with cents skip the amount and open with the merchant number only.
+ */
 export function ussdCode(merchant: string, amountCents: number) {
   const digits = merchant.replace(/\D/g, '');
-  return `*153*1*1*${digits}*${(amountCents / 100).toFixed(2)}#`;
+  const amount = amountCents % 100 === 0 ? `*${amountCents / 100}` : '';
+  return `*153*1*1*${digits}${amount}#`;
 }
 
 export function formatMerchant(merchant: string) {

@@ -8,7 +8,7 @@ import { Button } from '../../components/Button';
 import { useAuth, AuthError } from '../../store/auth';
 import { securityAnswerError, compactErrors, LIMITS } from '../../utils/validation';
 import { useTheme } from '../../context/ThemeContext';
-import { font, spacing, danger } from '../../theme';
+import { font, spacing } from '../../theme';
 import { RootStackParamList } from '../../navigation/types';
 
 export const SecurityQuestionScreen = () => {
@@ -61,7 +61,7 @@ export const SecurityQuestionScreen = () => {
       <Text style={[styles.hint, { color: colors.textMuted }]}>
         Answers are not case-sensitive. Spelling should match what you entered at sign-up.
       </Text>
-      {formError ? <Text style={styles.formError}>{formError}</Text> : null}
+      {formError ? <Text style={[styles.formError, { color: colors.danger }]}>{formError}</Text> : null}
       <Button label={loading ? 'Checking…' : 'Continue'} onPress={submit} disabled={loading} />
     </AuthLayout>
   );
@@ -74,5 +74,5 @@ const styles = StyleSheet.create({
     marginTop: -spacing.sm,
     marginBottom: spacing.md,
   },
-  formError: { color: danger, fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
+  formError: { fontSize: font.size.sm, fontFamily: font.sansMedium, textAlign: 'center', marginBottom: spacing.md },
 });
