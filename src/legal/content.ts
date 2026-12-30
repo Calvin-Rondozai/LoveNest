@@ -7,8 +7,8 @@
 // IMPORTANT: Have these reviewed by a lawyer before launch. Bump LEGAL_VERSION
 // whenever the text changes materially so users can be asked to accept the new version.
 
-export const LEGAL_VERSION = '2026-12-30';
-export const EFFECTIVE_DATE = '30 December 2026';
+export const LEGAL_VERSION = '2026-12-31';
+export const EFFECTIVE_DATE = '31 December 2026';
 
 export const LEGAL_INFO = {
   appName: 'LoveNest Gifts',

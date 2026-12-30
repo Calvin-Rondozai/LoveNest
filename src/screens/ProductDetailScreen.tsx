@@ -11,7 +11,6 @@ import { useCatalog, useProduct } from '../store/catalog';
 import { useCart } from '../store/cart';
 import { useToast } from '../store/toast';
 import { useTheme } from '../context/ThemeContext';
-import { stockInfo } from '../utils/stock';
 import { font, radii, spacing } from '../theme';
 import { RootStackParamList } from '../navigation/types';
 
@@ -51,13 +50,10 @@ export const ProductDetailScreen = () => {
     );
   }
 
-  const stock = stockInfo(product, colors);
-  const { soldOut } = stock;
+  const soldOut = product.inStock === false || (typeof product.stock === 'number' && product.stock === 0);
   const maxQty = Math.max(1, Math.min(20, product.stock ?? 20));
-  // Bundled offline items are only placeholders until the live catalog loads.
   const canBuy = synced && !soldOut;
   const addToCart = () => add(product.id, Math.min(quantity, maxQty));
-  const stockLabel = stock.longLabel;
 
   return (
     <SafeAreaView style={[styles.screen, { backgroundColor: colors.bg }]} edges={['top', 'bottom']}>
@@ -81,15 +77,6 @@ export const ProductDetailScreen = () => {
           <View style={styles.body}>
             <Text style={[styles.name, { color: colors.text }]}>{product.name}</Text>
             <Text style={[styles.price, { color: colors.primaryText }]}>US${product.price.toFixed(2)}</Text>
-            <View
-              style={[
-                styles.stockPill,
-                { backgroundColor: stock.background, borderColor: stock.background },
-              ]}
-            >
-              <Icon name="layers-outline" size={14} color={stock.color} />
-              <Text style={[styles.stockText, { color: stock.color }]}>{stockLabel}</Text>
-            </View>
             <Text style={[styles.description, { color: colors.textMuted }]}>{product.description}</Text>
 
             <View style={styles.qtyRow}>
@@ -158,18 +145,6 @@ const styles = StyleSheet.create({
   body: { paddingHorizontal: spacing.md },
   name: { fontSize: font.size.xl, fontFamily: font.sansBold, letterSpacing: -0.4 },
   price: { fontSize: font.size.lg, fontFamily: font.sansBold, marginTop: spacing.xs, marginBottom: spacing.sm },
-  stockPill: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    alignSelf: 'flex-start',
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 6,
-    borderRadius: radii.pill,
-    borderWidth: StyleSheet.hairlineWidth,
-    marginBottom: spacing.md,
-  },
-  stockText: { fontSize: font.size.xs, fontFamily: font.sansSemi },
   description: { fontSize: font.size.sm, fontFamily: font.sans, lineHeight: 21, marginBottom: spacing.lg },
   qtyRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: spacing.xl },
   qtyLabel: { fontSize: font.size.md, fontFamily: font.sansSemi },

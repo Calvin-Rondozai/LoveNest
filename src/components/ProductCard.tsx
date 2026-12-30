@@ -2,7 +2,6 @@ import { Pressable, Text, StyleSheet, View } from 'react-native';
 import { ProductImage } from './ProductImage';
 import { Product } from '../data/catalog';
 import { useTheme } from '../context/ThemeContext';
-import { stockInfo } from '../utils/stock';
 import { font, radii, spacing } from '../theme';
 
 type Props = {
@@ -18,14 +17,13 @@ export const ProductCard = ({ product, onPress, large = false, width }: Props) =
   const { colors } = useTheme();
   const cardWidth = width ?? (large ? 168 : '100%');
   const imageHeight = width ?? (large ? 168 : 160);
-  const stock = stockInfo(product, colors);
-  const { label: stockLabel, soldOut } = stock;
+  const soldOut = product.inStock === false || (typeof product.stock === 'number' && product.stock === 0);
 
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={`${product.name}, US$${product.price.toFixed(2)}, ${stockLabel}`}
+      accessibilityLabel={`${product.name}, US$${product.price.toFixed(2)}${soldOut ? ', Sold out' : ''}`}
       style={({ pressed }) => [
         styles.card,
         {
@@ -59,11 +57,11 @@ export const ProductCard = ({ product, onPress, large = false, width }: Props) =
           <Text style={[styles.currency, { color: colors.primaryText }]}>US$</Text>
           {product.price.toFixed(2)}
         </Text>
-        <View style={[styles.stockPill, { backgroundColor: stock.background }]}>
-          <Text style={[styles.stock, { color: stock.color }]} numberOfLines={1}>
-            {stockLabel}
+        {soldOut ? (
+          <Text style={[styles.soldOut, { color: colors.danger }]}>
+            Sold out
           </Text>
-        </View>
+        ) : null}
       </View>
     </Pressable>
   );
@@ -134,5 +132,11 @@ const styles = StyleSheet.create({
     fontSize: 11,
     lineHeight: 15,
     fontFamily: font.sansSemi,
+  },
+  soldOut: {
+    fontSize: font.size.xs,
+    lineHeight: 18,
+    fontFamily: font.sansSemi,
+    marginTop: 1,
   },
 });
