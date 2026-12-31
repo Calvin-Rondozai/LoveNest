@@ -2,6 +2,8 @@
 (function () {
   'use strict';
 
+  try {
+
   var api = window.LoveNestApi;
   var $ = function (sel, root) { return (root || document).querySelector(sel); };
   var $$ = function (sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); };
@@ -96,35 +98,6 @@
   window.addEventListener('lovenest:themechange', syncThemeUI);
   syncThemeUI();
 
-  // ---------- appearance (light, dark or system, saved in the browser) ----------
-
-  var THEME_ICONS = { light: 'bi-sun', dark: 'bi-moon-stars', system: 'bi-circle-half' };
-  var THEME_LABELS = { light: 'Light', dark: 'Dark', system: 'System' };
-  function syncThemeUI() {
-    var theme = window.LoveNestTheme;
-    if (!theme) return;
-    var mode = theme.getMode();
-    $('[data-theme-mode]').forEach(function (btn) {
-      var on = btn.dataset.themeMode === mode;
-      btn.setAttribute('aria-checked', String(on));
-      var check = $('.theme-check', btn);
-      if (check) check.hidden = !on;
-    });
-    $('[data-theme-toggle]').forEach(function (btn) {
-      var icon = $('.theme-toggle-icon', btn);
-      if (icon) icon.className = 'bi ' + (THEME_ICONS[mode] || THEME_ICONS.system) + ' theme-toggle-icon';
-      btn.setAttribute('aria-label', 'Appearance: ' + (THEME_LABELS[mode] || THEME_LABELS.system));
-      btn.title = 'Appearance: ' + (THEME_LABELS[mode] || THEME_LABELS.system);
-    });
-  }
-  document.addEventListener('click', function (e) {
-    var btn = e.target.closest('[data-theme-mode]');
-    if (!btn || !window.LoveNestTheme) return;
-    window.LoveNestTheme.setMode(btn.dataset.themeMode);
-    syncThemeUI();
-  });
-  window.addEventListener('lovenest:themechange', syncThemeUI);
-  syncThemeUI();
   // ---------- validation (mirrors the mobile app's rules) ----------
 
   var EMAIL_RE = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?(?:\.[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$/;
@@ -1426,21 +1399,29 @@
 
   productForm.addEventListener('input', clearFieldError);
   productForm.addEventListener('change', clearFieldError);
-  categoryForm.addEventListener('input', clearFieldError);
+  if (categoryForm) categoryForm.addEventListener('input', clearFieldError);
   userForm.addEventListener('input', clearFieldError);
   userForm.addEventListener('change', clearFieldError);
 
   // ---------- start ----------
 
+  showLogin();
   (async function start() {
     try {
       var restored = await api.loadSession();
       if (restored) showApp(restored);
-      else showLogin();
     } catch (err) {
       showLogin();
       $('#login-error').textContent = err.message;
       $('#login-error').hidden = false;
     }
   })();
+
+  } catch (err) {
+    var loginEl = document.getElementById('login-view');
+    var appEl = document.getElementById('app-view');
+    if (appEl) appEl.hidden = true;
+    if (loginEl) loginEl.hidden = false;
+    if (typeof console !== 'undefined' && console.error) console.error(err);
+  }
 })();

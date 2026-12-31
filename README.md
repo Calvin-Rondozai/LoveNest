@@ -207,6 +207,10 @@ The **LoveNest name, logo and brand images are not covered** by that licence and
 
 ## Changelog
 
+### 2026-12-31 (admin sign-in visible again)
+- Admin dashboard: the live site was a blank dark page because a duplicated appearance-mode block called `.forEach` on a single element (`querySelector` instead of `querySelectorAll`) and crashed before sign-in could be shown. The sign-in screen is visible in the HTML by default, any init error still reveals it, and session restore no longer leaves both views hidden while `/api/me` runs. Admin asset URLs were bumped so browsers do not keep the broken cached `app.js`.
+- No data collection, order, payment or legal rules changed, so `src/legal/content.ts`, `legal-site/` and `PLAY_STORE.md` were not updated.
+
 ### 2026-12-30 (admin dashboard modernisation)
 - Admin dashboard: modern white theme with light, dark and system appearance modes, saved in the browser and switchable from the toolbar and the sign-in screen; the theme also updates the theme color and follows the device for system.
 - Admin uploads: product details and photo are sent in one multipart request; the client checks real JPG, PNG or WebP signatures, decodes the file and verifies dimensions, then resizes and re-encodes adaptively so uploads stay under the server 2 MB limit; invalid files show a field error and a status line, and the upload drop is busy while checking.
